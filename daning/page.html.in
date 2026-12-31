@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>大宁 · 上海城市沙盘</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px "Microsoft YaHei UI","PingFang SC",sans-serif;color:#fff3db;overflow:hidden;user-select:none;background:#241f1d}
+canvas{display:block;position:absolute;inset:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#ui{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,#0a080835,transparent 18%,transparent 80%,#0a080851)}
+header{position:absolute;top:3.1%;left:2.9%;text-shadow:0 1px 6px #0006}
+h1{margin:0;font:normal clamp(24px,2.35vw,46px)/1.1 Georgia,'Times New Roman',serif;letter-spacing:.27em}
+header div{font:clamp(15px,1.32vw,24px) SimSun,serif;letter-spacing:.26em;margin:10px 0 0 2px}
+header:after{content:'';display:block;width:41px;height:2px;background:linear-gradient(90deg,#f8cc7a,#efbe5f66);margin:13px 2px}
+button{font:inherit;letter-spacing:.05em;display:inline-flex;justify-content:center;align-items:center;position:relative;pointer-events:auto;cursor:pointer;border:1px solid transparent;color:inherit;background:transparent;padding:0;transition:background .2s,color .2s;border-radius:40px}
+button:hover{background:#ffffff1f;color:#ffe2a6}
+button:focus-visible{outline:2px solid #ffdc90;outline-offset:2px}
+svg{height:21px;width:21px;stroke:currentColor;fill:none;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+.glass{background:linear-gradient(120deg,#302a24ed,#161817d9);border:1px solid #f6d59b6b;border-radius:38px;box-shadow:0 4px 16px #0c080639,inset 0 1px #fff1;backdrop-filter:blur(9px)}
+#top{position:absolute;right:2.4%;top:3.1%;display:flex;gap:17px;align-items:center}
+#light{display:flex;padding:2px}
+#light button{width:48px;height:33px}
+#snow{height:39px;gap:7px;padding:0 14px;color:#ecf6ff}
+#snow.active{background:linear-gradient(135deg,#476680f5,#20394ced);border-color:#c0e7ff;color:#f3fcff;box-shadow:inset 0 0 12px #8dccfa33}
+#snow svg{width:18px;height:18px}
+#light .active,aside .active{color:#ffdc8d;background:linear-gradient(140deg,#ab7c35aa,#68461a50);border-color:#f8cc7e70;box-shadow:inset 0 0 15px #ffcd6c1c}
+#full{width:36px;height:36px}#full svg{width:25px;height:25px}
+aside{position:absolute;left:1.55%;top:24%;display:grid;padding:10px 7px;gap:7px;border-radius:18px!important}
+aside button{gap:10px;border-radius:12px;font-size:15px;padding:12px 11px}
+nav{position:absolute;display:flex;bottom:3.2%;left:50%;transform:translateX(-50%);padding:0 16px;white-space:nowrap}
+nav button{border:0;height:56px;padding:0 clamp(16px,2vw,38px);font-size:clamp(15px,1.15vw,20px);border-radius:0}
+nav button:not(:last-child):after{content:'';position:absolute;right:0;height:16px;width:1px;background:#fff4df4a}
+nav .active{color:#ffda86}
+nav .active:before{content:'';position:absolute;bottom:6px;width:36px;height:2px;background:#ffdc86;box-shadow:0 0 9px #ffd273}
+#zoom{position:absolute;bottom:5%;right:2%;display:grid;gap:10px}
+#zoom button{width:42px;height:42px}#zoom button:hover{color:#ffe498;border-color:#f5cf78}
+#attribution{position:absolute;bottom:3%;left:2.7%;color:#fff9ebd8;font-size:12px;line-height:1.9;letter-spacing:.08em;text-shadow:0 1px 4px #161616,0 1px 12px #000}
+#about{font-size:12px;gap:6px;border:0}#about svg{height:15px;width:15px}
+#help{display:none;position:absolute;bottom:9%;left:2.6%;padding:16px 19px;line-height:2;font-size:13px;border-radius:15px}
+#pins button{position:absolute;background:none;display:block;text-shadow:0 1px 4px #130d08,0 0 12px #000;font-size:clamp(14px,1.15vw,22px);white-space:nowrap;line-height:1.75;border-radius:0;border:0;border-bottom:1px solid #fff4d5cc;transform:translate(32px,calc(-100% - 32px));padding:0 4px}
+#pins .reverse{transform:translate(calc(-100% - 32px),calc(-100% - 32px))}
+#pins button:before{content:'';position:absolute;right:100%;bottom:-1px;width:45.26px;height:1px;background:#fff4d5cc;transform-origin:right;transform:rotate(-45deg)}
+#pins button:after{content:'';position:absolute;bottom:-38px;left:-38px;border-radius:50%;background:#ffd37b;border:1.5px solid ivory;box-shadow:0 0 10px #ffbf48;width:9px;height:9px}
+#pins .reverse:before{left:100%;transform-origin:left;transform:rotate(45deg)}
+#pins .reverse:after{left:calc(100% + 26px)}
+#pins button:hover{color:#ffcf73}
+@media(max-width:520px){#pins button{font-size:11px}}
+#pins button{background:linear-gradient(0deg,#1d19144d,transparent);text-shadow:0 1px 3px #130d08,0 0 7px #130d08,0 0 20px #000}
+#status{position:absolute;top:50%;width:100%;text-align:center;background:#201d19b3;padding:14px}
+[hidden]{display:none!important}
+@media(max-width:850px),(max-height:540px){
+#attribution{bottom:12%;font-size:10px}#help{bottom:19%}#about{font-size:11px}
+nav button{font-size:13px;padding:0 11px;height:44px}nav{padding:0 4px}
+aside{left:10px;gap:3px;padding:5px}aside button{font-size:12px;flex-direction:column;gap:3px;padding:6px}
+#zoom{bottom:15%;gap:6px}#zoom button{width:35px;height:35px}
+#top{gap:6px}#light button{width:36px;height:30px}h1{font-size:19px}header div{font-size:13px}
+#snow{height:36px;padding:0 9px;gap:4px;font-size:12px}
+#pins button{font-size:12px}
+}
+@media(max-height:500px){aside{top:30%}aside button{flex-direction:row}#attribution{display:none}}
+@media(max-width:370px){#snow{position:absolute;top:44px;right:0}}
+#model,#ui{visibility:hidden}
+body.live #model,body.live #ui{visibility:visible}
+body.live #gallery{display:none}
+body:not(.live) #ui *{pointer-events:none}
+#gallery{position:fixed;inset:0;z-index:2;background:#1e1a17;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#faecd6;overflow:auto}
+#gallery figure{margin:0;flex:1 1 0;min-height:0;width:100%;position:relative;background:#161412}
+#gallery img{display:none;object-fit:contain;width:100%;height:100%;position:absolute;inset:0}
+#gallery input{position:absolute;opacity:0;pointer-events:none}
+#gallery .choices,#gallery .caption{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:10px 12px}
+#gallery label,#gallery button{font-size:14px;cursor:pointer;padding:7px 14px;border-radius:24px;background:#ffffff08;border:1px solid #e0bf8144;white-space:nowrap}
+#gallery label:hover,#gallery button:hover{background:#75582e}
+#gallery .caption{font-size:13px;color:#e0cfb7;text-align:center;gap:12px;padding:6px 14px}
+#gallery .caption a{color:#ffdb91}
+#gallery .caption button{color:#ffda8c}
+#gallery .choices{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+@media(max-width:620px),(max-height:500px){#gallery label,#gallery button{font-size:12px;padding:5px 9px}#gallery .caption{font-size:12px}#gallery .choices{gap:4px;padding:6px}}
+/*GALLERY_RULES*/
+</style></head>
+<body>
+<!--GALLERY-->
+<canvas id="model" aria-label="上海大宁湖三维沙盘"></canvas>
+<div id="ui">
+<header><h1>SHANGHAI</h1><div>上海 · 大宁沙盘</div></header>
+<div id="pins"></div>
+<div id="top"><button id="snow" class="glass" aria-pressed="false" title="雪后" data-icon="snow">雪后</button><div class="glass" id="light"><button id="day" class="active" title="暖光日景" data-icon="sun"></button><button id="night" title="夜景" data-icon="moon"></button></div><button id="full" title="全屏" data-icon="expand"></button></div>
+<aside class="glass"><button class="active" data-icon="layers">总览</button><button data-icon="pin">地标</button><button data-icon="route">交通</button><button data-icon="eye">净景</button></aside>
+<nav class="glass"><button class="active">大宁全景</button><button>大宁湖</button><button>上海马戏城</button><button>久光中心</button></nav>
+<div id="zoom"><button id="plus" class="glass" title="放大" data-icon="plus"></button><button id="minus" class="glass" title="缩小" data-icon="minus"></button><button id="reset" class="glass" title="恢复初始视角" data-icon="home"></button></div>
+<div id="attribution"><button id="about" data-icon="info">操作说明</button>　<button id="showStill">轻量预览</button></div>
+<div id="help" class="glass">左键旋转 · 右键平移 · 滚轮缩放<br>单指旋转 · 双指缩放和平移<br>双击复位 · H 键隐藏界面<br>地标间距及街区经过艺术化处理</div>
+<div id="status">正在布置大宁湖畔…</div>
+</div><!--scripts--></body></html>
