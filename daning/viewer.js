@@ -8,6 +8,7 @@ const icons={
  moon:'M20.8 15.5A9 9 0 0 1 8.7 3.2A9 9 0 1 0 20.8 15.5Z',
  expand:'M3 9V3H9M15 3H21V9M21 15V21H15M9 21H3V15',
  plus:'M3 12H21 M12 3V21',minus:'M3 12H21',home:'M3 9A9 9 0 1 1 3 15 M3 3V9H9 M13 12A1 1 0 1 1 11 12A1 1 0 1 1 13 12',
+ waves:'M2 7Q4 5 7 7T12 7T17 7T22 7 M2 12Q4 10 7 12T12 12T17 12T22 12 M2 17Q4 15 7 17T12 17T17 17T22 17',
  info:'M22 12A10 10 0 1 1 2 12A10 10 0 1 1 22 12 M12 11V17M12 7V7.5'
 }
 for(let b of document.querySelectorAll('[data-icon]')){
@@ -78,7 +79,28 @@ function resize(){
  moving.setSize(Math.max(1,Math.floor(w*f)),Math.max(1,Math.floor(h*f)));mirror.setSize(Math.min(reduced?512:1080,w),Math.min(reduced?320:670,h))
  schedule()
 }
+let flowing=false,waveTimer
+const phase=waterMat.uniforms.phase
+$('waves').hidden=reduced
+$('waves').onclick=()=>{
+ if(reduced)return
+ flowing=!flowing
+ mark($('waves'),flowing)
+ if(!flowing)phase.value=0
+ schedule()
+}
+function nextWave(){
+ clearTimeout(waveTimer)
+ if(!flowing||document.hidden||!boot.running()||!document.body.classList.contains('live'))return
+ waveTimer=setTimeout(()=>requestAnimationFrame(()=>{
+  if(queued||dragging||tween||!flowing||document.hidden||!boot.running()||!document.body.classList.contains('live'))return
+  phase.value+=.1
+  waveFrame()
+  nextWave()
+ }),90)
+}
 function schedule(){
+ clearTimeout(waveTimer)
  clearTimeout(settle);if(!queued){queued=true;requestAnimationFrame(render)}
 }
 function render(time){
@@ -98,12 +120,11 @@ function render(time){
  $('status').hidden=true
  if(tween)schedule()
  else if(dragging)settle=setTimeout(()=>{dragging=false;schedule()},165)
+ else nextWave()
 }
 function light(n){night.value=n;mark($('day'),n===0);mark($('night'),n===1);schedule()}
 $('day').onclick=()=>light(0);$('night').onclick=()=>light(1)
 function winter(enabled){
- const blanket=floorMesh.material.uniforms.blanket
- if(enabled&&!blanket.value)blanket.value=winterMap()
  snow.value=enabled?1:0
  mark($('snow'),enabled)
  schedule()

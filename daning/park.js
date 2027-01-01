@@ -107,6 +107,38 @@ ctx.fillStyle='#126964';ctx.fill(edge)
 const shape=new T.Shape(lake.getPoints(360).map(p=>v2(p.x,-p.z)))
 const water=new T.Mesh(new T.ShapeGeometry(shape).rotateX(-PI/2).translate(0,.072,0),waterMat)
 scene.add(water)
+// Pack shallows and the local pools around the lamps into one small texture.
+const depthLayer=document.createElement('canvas')
+depthLayer.width=1024;depthLayer.height=576
+const bed=depthLayer.getContext('2d')
+bed.scale(16,16);bed.translate(35.5,14.5)
+bed.fillStyle='#000';bed.fillRect(-35.5,-14.5,64,36)
+bed.lineJoin='round'
+const banks=new Path2D(edge)
+for(const [x,z,w,d] of [[-16,4,3.23,2.1],[21,2.5,2.28,1.12]]){
+ banks.moveTo(x+w,z);banks.ellipse(x,z,w,d,0,0,TAU)
+}
+for(let k=44;k>0;k--){
+ bed.lineWidth=.25*k;bed.strokeStyle='rgb('+Math.round(255*(1-k/45)**2)+',0,0)';bed.stroke(banks)
+}
+bed.globalCompositeOperation='lighter'
+for(let [x,z,h] of lampSites){
+ if(h>1)continue
+ let g=bed.createRadialGradient(x,z,0,x,z,2.7)
+ g.addColorStop(0,'#00ff00');g.addColorStop(1,'#000')
+ bed.fillStyle=g;bed.fillRect(x-3,z-3,6,6)
+}
+waterMat.uniforms.bed.value=new T.CanvasTexture(depthLayer)
+// Two tiny pairs of waterbirds, each with its own ring on the surface.
+for(let [i,p] of ripples.value.entries()){
+ const x=p.x,z=p.y,s=i%2?.78:1,dir=i<2?1:-1
+ draw(ball,x,.151,z,.34*s,.153*s,.172*s,white)
+ draw(ball,x-.058*s*dir,.211,z,.221*s,.115*s,.155*s,0xe4d3b3)
+ draw(ball,x+.215*s*dir,.305,z,.083*s,.192*s,.089*s,white)
+ draw(ball,x+.262*s*dir,.453,z,.125*s,.111*s,.104*s,white)
+ draw(ball,x+.393*s*dir,.426,z,.086*s,.04*s,.064*s,0xe88b33)
+ for(let side of [-1,1])draw(ball,x+.305*s*dir,.477,z+.093*s*side,.021,.021,.021,0x241c16)
+}
 function island(x,z,w,d){
  draw(ball,x,.045,z,w,.59,d,0x677334)
  for(let i=0;i<30;i++){
@@ -114,20 +146,45 @@ function island(x,z,w,d){
  tree(x+w*Math.cos(a)*r,z+d*Math.sin(a)*r,.4+rng()*.48,.4)
  }
 }
+// The same fluted profile is instanced for each tier of a conifer.
+const fir=new T.ConeGeometry(1,1,14,2)
+const tips=fir.attributes.position
+for(let i=0;i<tips.count;i++){
+ const x=tips.getX(i),z=tips.getZ(i),y=tips.getY(i)
+ const t=Math.cos(7*Math.atan2(x,z)),r=.94+.095*t
+ tips.setXYZ(i,x*r,y+.075*t*(.5-y),z*r)
+}
+fir.computeVertexNormals()
 function tree(x,z,s,y=0){
  if(y===0&&z>16&&z<24&&x> -34&&x< -21){
   for(let [cx,cz] of [[-30,19.5],[-25,20.8]]){
    if(Math.hypot(x-cx,z-cz)<2.3+s*.62)z=Math.max(23.9,z+2.1)
   }
  }
- const palette=[0x576924,0x849234,0x536823,0x394f21,0x465c26,0x606e1e,0x304c24,0x364821,0x92942d]
- const c=choose(palette)
- if(y===0){shade(x+.36*s,z-.23*s,1.64*s,1.06*s,.83)}
- draw(pole,x,.55*s+y,z,.081*s,1.12*s,.081*s,0x694a2f)
- draw(leaf,x,1.31*s+y,z,.69*s,.94*s,.68*s,c,3,rng()*6)
+ const palette=[0x526322,0x91a338,0x758227,0x315329,0x41672f,0x636f23,0x235441,0x364821,0xb2a337]
+ const c=choose(palette),a0=rng()*TAU,kind=a0/TAU
+ // Sampling stays independent of the species so the street layout is stable.
+ const pine=kind<.21,tall=kind>.83,russet=kind>.748&&!tall
+ const bark=0x60422b
+ if(!y)shade(x+.07*s,z-.045*s,1.21*s,.92*s,.69)
+ draw(pole,x,.63*s+y,z,.062*s,1.26*s,.062*s,bark)
+ let foliage=pine?(kind<.095?0x244c3a:0x3e602e):russet?(kind>.79?0xc67d28:0xa2471e):c
+ if(pine){
+  for(let k=0;k<4;k++){
+   let radius=(.836-k*.147)*s
+   draw(fir,x,y+(1.14+k*.51)*s,z,radius,(1.56-k*.12)*s,radius,foliage,3,a0+k*1.4)
+  }
+ }else{
+  draw(leaf,x,(tall?1.98:1.53)*s+y,z,(tall?.51:.69)*s,(tall?1.39:.77)*s,.62*s,foliage,3,a0)
+ }
  for(let j=0;j<4;j++){
-  let a=j*1.57+rng()*.75,r=(.42+rng()*.23)*s
-  draw(leaf,x+Math.cos(a)*s*.43,(1+rng()*.58)*s+y,z+Math.sin(a)*s*.43,r,r*1.06,r,j===0?choose(palette):c,3,a)
+  let a=j*1.57+rng()*.75,r=(.37+rng()*.285)*s,lift=rng(),accent=j===0?choose(palette):c
+  if(pine)continue
+  const spread=(tall?.28:.55)*s,px=x+Math.cos(a)*spread,pz=z+Math.sin(a)*spread
+  const py=(tall?1.38+.81*lift:1.04+.61*lift)*s+y
+  if(j%2===0&&s>.65)rod(V(x,y+.62*s,z),V(px,py,pz),.034*s,bark)
+  if(tall)r*=.72
+  draw(leaf,px,py,pz,r,r*(tall?2.11:.94),r,russet?foliage:accent,3,a)
  }
 }
 island(-16,4,3.23,2.1)
@@ -159,6 +216,10 @@ for(let i=-70;i<72;i+=1.42){
  tree(i,-42.2,.55+rng()*.5)
 }
 for(let z=-33;z<32;z+=1.62){tree(-43,z,.85+rng()*.41);tree(46.6,z,.66+rng()*.75)}
+// Low garden bollards follow the outer path and the theatre forecourt.
+for(const [x,z] of [[-37,17],[-33,21],[-24,21.84],[-19,23.1],[-14,25.42],[-9,27.3],[-4,27.82],[1,27.65],[6,25.85],[11,22.9],[15.5,20.2],[20,16.82],[23.64,11.12],[28,9.08],[33.6,8.8],[37.8,7.34],[41,4.92],[25.6,25],[30.17,25.87],[36,24.87],[40,23.05]]){
+ lamp(x,z,.62)
+}
 // Ribbons of tulips on the open lawn.
 for(let j=0;j<4;j++){
  let color=[0xd95832,0xffcb62,0xf3c4ac,0xbc424f][j]
@@ -209,7 +270,12 @@ function winterMap(){
   g.addColorStop(0,c);g.addColorStop(1,'rgba(0,0,0,0)')
   a.fillStyle=g;a.fillRect(x-r,z-r,r*2,r*2)
  }
- for(let [x,z,h] of lampSites)patch(x,z,h*1.54,'#00ff00')
+ for(let [x,z,h] of lampSites)patch(x,z,Math.max(1.75,h*1.67),'#00ff00')
+ for(let i=0;i<24;i++){
+  const a=i*TAU/24
+  patch(6+7.6*Math.sin(a),-23.6+7.6*Math.cos(a),2.82,'#008100')
+  patch(32+13*Math.sin(a),-20+12*Math.cos(a),3.51,'#008b00')
+ }
  for(let [x,z,s] of [[-2,25.36,1.09],[-.63,25.39,.73]]){
   patch(x+.18,z-.05,s,'#0000ff')
  }
@@ -227,8 +293,9 @@ function board(){
  void main(){
  vec3 c=texture2D(map,v).rgb;
  c+=.034*(hash(floor(v*vec2(1680.,980.)))-.5);
+ vec3 mask=texture2D(blanket,v).rgb;
+ float shadow=shadeAt(vec3(v.x*144.-72.,0.,44.-v.y*102.),vec3(0.,1.,0.));
  if(snow>.5){
-  vec3 mask=texture2D(blanket,v).rgb;
   vec2 p=v*vec2(144.,102.);
   float rough=noise(p*1.6)*.64+.36*noise(p*7.);
   float shade=smoothstep(.18,.55,c.g);
@@ -236,10 +303,11 @@ function board(){
   fresh*=(.6+.4*shade)*(1.-mask.b*.54);
   vec3 wet=vec3(.68,.78,.92)*c.g*mix(1.,.48,night);
   c=mix(wet,fresh,clamp(mask.r+.13*(rough-.5),0.,1.));
-  c+=vec3(.32,.15,.019)*mask.g*(.74+night);
- }else c*=mix(vec3(1.,.97,.916),vec3(.27,.32,.42),night);
+ }else c*=mix(vec3(1.,.97,.916),vec3(.245,.307,.43),night);
+ c*=1.-shadow*vec3(.45,.37,.242);
+ c+=vec3(.49,.285,.082)*mask.g*(.24+.69*night);
  gl_FragColor=vec4(c,1.);
- }`,{map:{value:map},blanket:{value:null}})
+ }`,{map:{value:map},blanket:{value:winterMap()}})
  let m=new T.Mesh(new T.PlaneGeometry(144,102).rotateX(-PI/2),mat);m.position.z=-7;scene.add(m)
  box(0,-2.55,-7,144,4.94,102,0x433835)
  box(0,-.13,-7,144.08,.23,102.08,0xbb9358,2)

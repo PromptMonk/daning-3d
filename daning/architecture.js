@@ -1,6 +1,11 @@
 function facade(x,y,z,w,h,d,kind=4,angle=0,cols=9,rows=12,c=ivory){
  box(x,y,z,w,h,d,c,kind,angle,[cols,rows,Math.round(cols*d/w),rng()*73])
 }
+// Local coordinates keep ledges, balconies and trim aligned with each facade.
+function detailAt(x,z,a){
+ const cs=Math.cos(a),sn=Math.sin(a)
+ return (u,y,v,w,h,d,c,f=0)=>box(x+u*cs+v*sn,y,z-u*sn+v*cs,w,h,d,c,f,a)
+}
 function archWay(){
  // Cut through the wall for the three vaulted openings.
  let profile=new T.Shape()
@@ -57,6 +62,13 @@ function circus(x,z){
   let a=i*TAU/64,dx=Math.sin(a),dz=Math.cos(a)
   box(x+6.86*dx,1.86,z+6.86*dz,.62,2.48,.11,i%3?0xf2bc74:0xffeac7,1,a)
   draw(pole,x+7.08*dx,1.87,z+7.08*dz,.093,2.61,.093,ivory)
+  const at=detailAt(x+7*dx,z+7*dz,a)
+  at(0,2.38,0,.68,.071,.14,brass,2)
+  at(0,1.44,0,.68,.048,.09,0x805338)
+  if(i%2===0){
+   draw(pole,x+7.08*dx,.75,z+7.08*dz,.144,.24,.144,brass,2)
+   draw(pole,x+7.08*dx,2.87,z+7.08*dz,.142,.19,.142,brass,2)
+  }
   if(i%3===0)glow(x+7.13*dx,1,z+7.13*dz,2,.56)
  }
  for(let [y,r,h,c,f] of [[3,7.28,.21,gold,1],[3.32,7.65,.49,ivory,0],[3.61,7.58,.113,white,1],[3.78,7.35,.24,brass,2],[3.96,7.45,.096,gold,1]])round(x,y,z,r,h,c,f)
@@ -72,7 +84,8 @@ function circus(x,z){
  for(let i=0;i<N;i++)for(let j=0;j<12;j++){
   let a=at(i,j),b=at(i+1,j),c=at(i+j%2,j+1),d=at(i+1+j%2,j+1)
   triangle(a,b,c);if(j<11)triangle(c,b,d)
-  rod(a,b,.022,0xfce5a6,1)
+  rod(a,b,j%4===0?.034:.022,0xfce5a6,1)
+  if(j<9)draw(shrub,...a,.047,.047,.047,0xfff2c3,1)
   rod(a,c,.016,0xffe59c,1);rod(b,c,.016,0xfde5ae,1)
  }
  let geo=new T.BufferGeometry()
@@ -85,7 +98,10 @@ function circus(x,z){
  vec3 n=normalize(N);vec3 r=reflect(normalize(W-cameraPosition),n);
  float h=sin(10.*r.x+3.*r.z)*.5+.5;
  float l=pow(max(0.,dot(r,normalize(vec3(-.64,.76,.25)))),7.);
- vec3 c=C*(.48+.4*h+.15*max(0.,n.y))+.64*l*vec3(1.,1.,.75);
+ vec3 c=C*(.43+.43*h+.14*max(0.,n.y))+.56*l*vec3(1.,1.,.8);
+ c*=mix(vec3(1.),vec3(.76,.68,.64),night);
+ c+=vec3(.48,.25,.083)*night*pow(1.-clamp((W.y-4.)/6.,0.,1.),2.);
+ c+=pow(max(0.,dot(r,normalize(vec3(.71,.34,.47)))),30.)*vec3(.81,.65,.43);
  c+=vec3(.34,.22,.12)*pow(1.-clamp((W.y-4.)/3.,0.,1.),2.);
  if(snow>.5){
   float flake=noise(W.xz*2.4);
@@ -97,7 +113,20 @@ function circus(x,z){
  scene.add(new T.Mesh(geo,m))
  round(x,10.8,z,1.05,.16,0xffe5b4,1)
  round(x,10.96,z,.83,.2,brass,2)
+ for(let i=0;i<12;i++){
+  const a=i*PI/6
+  draw(pole,x+.69*Math.sin(a),11.2,z+.69*Math.cos(a),.037,.37,.037,brass,2)
+ }
+ round(x,11.34,z,.8,.087,white,1)
+ round(x,11.42,z,.7,.092,brass,2)
  box(x,2.76,z+7,6,.24,2.26,ivory)
+ for(let i=-3;i<=3;i++){
+  box(x+i*.76,1.57,z+7.21,.73,1.83,.064,0x493a31)
+  box(x+i*.76,1.63,z+7.25,.63,1.61,.045,i%2?0xffce85:0xf9e4bb,1)
+  box(x+i*.76,1.38,z+7.285,.061,.49,.058,brass,2)
+  box(x+i*.76,2.88,z+7.5,.048,.075,1.18,brass,2)
+ }
+ for(let j=0;j<3;j++)box(x,.22+j*.137,z+8.51-j*.245,5.68,.14,.41,ivory)
  box(x,2.66,z+8.1,6,.1,.1,gold,1)
  const sign=document.createElement('canvas')
  sign.width=640;sign.height=96
@@ -115,9 +144,7 @@ function circus(x,z){
 circus(6,-23.6)
 function tower(x,z,a){
  const w=7.9,d=6.7,base=5.4,h=24.1
- function local(u,y,v,s,t,b,c,f=0){
-  box(x+u*Math.cos(a)+v*Math.sin(a),y,z-u*Math.sin(a)+v*Math.cos(a),s,t,b,c,f,a)
- }
+ const local=detailAt(x,z,a)
  facade(x,base+h/2,z,w,h,d,4,a,30,20)
  for(let j=1;j<20;j++){
   local(0,base+j*h/20,0,w+.08,.115,d+.1,0xa19b8b)
@@ -132,11 +159,31 @@ function tower(x,z,a){
   local(w*.51*side,base+h*.5,-d*.491,.095,h+.39,.084,gold,1)
  }
  for(let j=0;j<=20;j+=5)local(0,base+j*h/20,0,w+.21,.1,d+.22,j===20?white:ivory,j===20?1:0)
- local(0,base+h+.46,0,w,.72,d,0xc9c7b7)
- local(0,base+h+.86,0,w+.08,.073,d+.06,white,1)
- local(0,base+h+1.,0,w-.24,.21,d-.32,0x958c80)
- local(0,base+h+1.46,0,w*.68,.75,d*.6,0xe9dfce)
- for(let i=-2;i<=2;i++)local(i*1.03,base+h+1.97,0,.85,.29,1.85,0xc7baae)
+ const roof=base+h
+ for(let side of [-1,1]){
+  local(side*(w/2-.19),base+h/2,d*.51,.145,h+.26,.145,0xffd99c,1)
+  local(side*(w/2-.34),base+h/2,d*.51,.104,h+.26,.146,brass,2)
+  for(let j=1;j<4;j++){
+   const y=base+h*j/4
+   local(0,y,0,w+.25,.35,d+.24,0x524336,2)
+   local(0,y+.13,d*.52*side,w+.26,.062,.09,gold,1)
+  }
+ }
+ // Recessed mechanical crown, ventilated screen and pin lights.
+ local(0,roof+.57,0,w-.06,1.08,d-.06,0x394b50)
+ for(let j=0;j<5;j++)local(0,roof+.18+j*.192,0,w+.15,.058,d+.12,j===2?gold:0xa79478,j===2?1:2)
+ for(let side of [-1,1]){
+  for(let k=-7;k<=7;k++)local(k*.532,roof+.54,side*d*.51,.061,1.03,.147,ivory)
+  for(let k=-6;k<=6;k++)local(side*w*.51,roof+.54,k*.515,.144,1.03,.063,ivory)
+ }
+ local(0,roof+1.1,0,w+.19,.121,d+.18,white,1)
+ local(0,roof+1.23,0,w-.24,.17,d-.32,0x8a8379)
+ local(0,roof+1.63,0,w*.73,.72,d*.65,0x766f68)
+ for(let j=0;j<3;j++)local(0,roof+1.43+j*.23,0,w*.75,.087,d*.67,0xd8c6ab)
+ for(let i=-2;i<=2;i++){
+  local(i*1.03,roof+2.11,0,.87,.25,2.91,0xc7baae)
+  for(let k of [-1,1])local(i*1.03,roof+2.25,k*.71,.6,.06,.67,0x4f5652)
+ }
 }
 function mall(){
  let x=32,z=-20
@@ -161,10 +208,31 @@ function mall(){
    let u=(k/13-.5)*4.54,l=(h-1.8)*(.75+Math.cos(k*.5+a)*.25)
    box(X+3*dx+u*dz,h-l/2,Z+3*dz-u*dx,.154,l,.16,ivory,0,a)
   }
-  box(X,h+.32,Z,3.13,.12,3.4,0xa6ad72,0,a)
+  const shop=detailAt(X,Z,a)
+  shop(0,1.44,3.17,4.71,.18,.74,0x725439,2)
+  shop(0,1.38,3.54,4.71,.072,.054,0xffdb9b,1)
+  shop(0,h+.22,2.99,4.74,.132,.14,gold,1)
+  for(let u of [-1.86,-.95,0,.95,1.86])shop(u,.67,3.25,.08,1.34,.1,brass,2)
+  shop(0,h+.32,0,3.13,.12,3.4,0x7f9048)
+  for(let sign of [-1,1]){
+   shop(0,h+.49,sign*2.33,4.2,.06,.067,brass,2)
+   for(let u of [-2,-1,0,1,2])shop(u,h+.37,sign*2.33,.04,.3,.04,brass,2)
+  }
   for(let j=0;j<4;j++)draw(leaf,X+rng()*2-1,h+.58,Z+rng()*2-1,.39,.48,.39,0x687e39,3)
   glow(X+3*dx,.68,Z+3*dz,2.52,.71)
  }
+ const sign=document.createElement('canvas')
+ sign.width=768;sign.height=126
+ const pen=sign.getContext('2d')
+ pen.fillStyle='#4c382b';pen.fillRect(0,0,768,126)
+ pen.font='bold 74px Microsoft YaHei';pen.textBaseline='middle';pen.textAlign='center'
+ pen.fillStyle='#ffe0a1';pen.fillText('上 海 久 光 中 心',384,67)
+ const logo=new T.Mesh(new T.PlaneGeometry(4.43,.73),glsl(basicVert,`
+ varying vec2 v;uniform sampler2D board;
+ void main(){gl_FragColor=texture2D(board,v);}`,{board:{value:new T.CanvasTexture(sign)}}))
+ logo.position.set(x,1.93,z+12.36);scene.add(logo)
+ box(x,1.94,z+12.23,4.51,.8,.22,brass,2)
+ for(let j=0;j<3;j++)box(x,.048+j*.083,z+12.91-j*.28,5.2,.128,.46,ivory)
  for(let [X,Z,a] of [[22,-24,.31],[36,-28,-.39]]){
   facade(X,2.69,Z,9.54,5.38,8.49,6,a,16,5)
   tower(X,Z,a)
@@ -178,18 +246,50 @@ function cityBlock(x,z,w,d,h,style,r=0){
  let footprint=new Path2D()
  footprint.rect(-w/2,-d/2,w,d)
  ctx.shadowBlur=23;ctx.shadowOffsetX=h*4;ctx.shadowOffsetY=-h*3;ctx.shadowColor='#36241792';ctx.fillStyle='#61594f';ctx.fill(footprint);ctx.restore()
- facade(x,h*.5,z,w,h,d,style,r,Math.round(w*2.45),Math.round(h*1.47),c)
- box(x,h+.082,z,w+.21,.19,d+.21,ivory,0,r)
- box(x,h+.19,z,w-.35,.09,d-.39,0x918576,0,r)
- box(x,h+.4,z,w*.49,.47,d*.54,0xe5dacc,0,r)
- if(h>6){
-  for(let i of [-1,1]){
-   let u=i*(w*.5-.15)
-   box(x+Math.cos(r)*u,h*.5,z-Math.sin(r)*u,.26,h,d+.13,c,0,r)
-  }
-  box(x,h-.32,z,w+.072,.12,d+.067,gold,1,r)
-  for(let y=1.2;y<h-.6;y+=3.45)box(x,y,z,w+.18,.11,d+.17,ivory,0,r)
+ const add=detailAt(x,z,r),floors=Math.max(3,Math.round(h*(style===5?1.24:1.11)))
+ const variant=Math.abs(Math.floor(x*8+z*13))%3
+ facade(x,h*.5,z,w,h,d,style,r,Math.round(w*(style===5?1.72:2.34)),floors,c)
+ add(0,h+.064,0,w+.18,.16,d+.18,ivory)
+ add(0,h+.17,0,w-.21,.091,d-.21,0x797266)
+ const top=h+.217
+ const roofH=.38+variant*.27
+ add(-w*.14,top+roofH/2,-d*.1,w*.44,roofH,d*.49,0xb7a893)
+ add(-w*.14,top+roofH,-d*.1,w*.47,.108,d*.52,0xece2ce)
+ for(let i=0;i<3;i++){
+  add(w*.255,top+.115,(i-1)*.79,.86,.23,.67,0xd1c4b2)
+  add(w*.255,top+.239,(i-1)*.79,.58,.04,.46,0x444f4d)
  }
+ if(style===4){
+  if(variant===2){
+   add(0,top+.49,0,w*.91,.98,d*.89,0x405359)
+   for(let j=0;j<=3;j++)add(0,top+.26+j*.232,0,w*.93,.077,d*.92,j===3?white:brass,j===3?1:2)
+   add(0,top+1.1,0,w*.72,.22,d*.66,0xa39b8c)
+  }
+  for(let k=-2;k<=2;k++)add(w*k*.244,h*.5,0,.114,h,d+.25,k===0&&variant===1?gold:ivory,k===0&&variant===1?1:0)
+  for(let j=3;j<floors;j+=4)add(0,h*j/floors,0,w+.17,.13,d+.17,0xcbb693)
+ }else if(style===5){
+  for(let side of [-1,1]){
+   let u=side*w*.316
+   add(u,h*.5,d*.5+.03,w*.246,h,.078,0x524637)
+   for(let j=1;j<floors;j++){
+    const level=h*j/floors
+    add(u,level,d*.5+.197,w*.272,.084,.47,ivory)
+    add(u,level+.185,d*.5+.401,w*.257,.272,.05,0x607272)
+    add(u,level+.334,d*.5+.401,w*.265,.049,.071,0xe7c99a)
+    add(u,level+.326,d*.5+.081,w*.186,.43,.038,(j+variant)%4===0?gold:0x45545a,(j+variant)%4===0?1:0)
+   }
+   add(side*w*.47,h*.5,0,.224,h,d+.12,c)
+  }
+ }else{
+  for(let j=1;j<floors;j++)add(0,h*j/floors,0,w+.094,.084,d+.098,0xb59a75,2)
+  for(let k=-2;k<=2;k++)add(w*k*.241,h*.5,d*.5+.038,.137,h,.17,ivory)
+  add(0,top,0,w+.15,.128,d+.17,0xcaa46f,2)
+  add(0,top+.095,d*.5,.74*w,.17,.14,0x557135)
+ }
+ add(0,h-.148,0,w+.11,.105,d+.11,gold,1)
+ add(0,1.06,d*.5+.31,w*.68,.132,.8,0x745335,2)
+ add(0,1.01,d*.5+.724,w*.69,.061,.07,0xffcd7d,1)
+ for(let k of [-1,1])add(k*w*.287,.49,d*.5+.57,.077,.98,.079,ivory)
  if(style===6||h>11)glow(x,1,z+d/2,2.86,.67)
 }
 // The background blocks are intentionally compressed in depth.
@@ -215,7 +315,9 @@ for(let x of [-67,-57,57,66]){
 for(let i=0;i<6;i++)cityBlock(40+i%2*4,5+Math.floor(i/2)*6,3.34,4.4,2.78+rng()*2.46,6)
 for(let i=-39;i<43;i+=1.56){
  if(i>14&&i<28)continue
- tree(i,-15.23+Math.cos(i)*.48,.61+rng()*.58)
+ const s=.61+rng()*.58
+ if(Math.abs(i-6)>3.25)tree(i,-15.23+Math.cos(i)*.48,s)
+ else tree(i-3.2,-31.84,.76*s)
 }
 for(let i=-6;i<16;i+=2.4)lamp(i,-14.47)
 for(let i=0;i<6;i++)tree(-8.56+i*.84,-18.65,.78+rng()*.68)
