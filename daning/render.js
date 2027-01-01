@@ -11,27 +11,42 @@ const reduced=boot.safe||legacy
 renderer.debug.onShaderError=()=>boot.fail('显卡未能编译场景着色器')
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.6,450),mirrorCam=camera.clone()
 renderer.setClearColor(0,0)
-const night={value:0},snow={value:0},v2=(x,y)=>new T.Vector2(x,y)
-// One light-space depth pass per season. No shadow redraw on orbit or zoom.
+const night={value:0},snow={value:0},season={value:0},v2=(x,y)=>new T.Vector2(x,y)
+const sunDir={value:V()},sunTint={value:V()},deepWater={value:V()},shallows={value:V()},wallTint={value:V()}
+// Cache the light-space pass by season and solar angle, independent of the viewer.
+const daylight={value:new T.Vector4()},skySun={value:new T.Vector4()}
 const sunSize=reduced?1024:2048
 const sunMap=new T.WebGLRenderTarget(sunSize,sunSize,{minFilter:T.NearestFilter,magFilter:T.NearestFilter})
 const sunCam=new T.OrthographicCamera(-92,92,92,-92,4,284)
-sunCam.position.set(-91,123,54);sunCam.lookAt(0,0,-7);sunCam.updateMatrixWorld()
-const sunVP={value:new T.Matrix4().multiplyMatrices(sunCam.projectionMatrix,sunCam.matrixWorldInverse)}
-const glsl=(vertexShader,fragmentShader,uniforms={},args={})=>new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{night,snow,sunVP,shadeMap:{value:sunMap.texture},...uniforms},...args})
-let season=-1
+const sunVP={value:new T.Matrix4()}
+const glsl=(vertexShader,fragmentShader,uniforms={},args={})=>new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{night,snow,season,sunDir,sunTint,daylight,skySun,deepWater,shallows,wallTint,sunVP,shadeMap:{value:sunMap.texture},...uniforms},...args})
+let shadowKey=-1,lightKey=0
+// Use the same crown sizes and dormant branches in both depth and colour passes.
+const seasonalVertex=`
+uniform float snow,season;
+#ifdef USE_INSTANCING
+attribute vec4 paint,props;
+vec4 plantedPosition(){
+ vec3 q=position;
+ if(props.w== -1.&&snow<.5)return vec4(0.);
+ if(paint.a==3.&&props.x>0.&&props.x<4.){
+  if(snow>.5&&props.z>.5)return vec4(0.);
+  q*=season==1.?1.17:(season==0.?.99:(season==2.?.93:.85));
+ }
+ vec4 p=instanceMatrix*vec4(q,1.);
+ if(snow>.5&&paint.a==3.)p.y+=.09*max(0.,q.y);
+ if(props.w== -2.)p.y*=snow>.5?.46:(season==0.?1.24:.88);
+ return p;
+}
+#endif
+`
 const depthPass=glsl(`
- uniform float snow;
- #ifdef USE_INSTANCING
- attribute vec4 props,paint;
- #endif
+ ${seasonalVertex}
  void main(){
  vec4 p=vec4(position,1.);
  #ifdef USE_INSTANCING
- p=instanceMatrix*p;
- if(props.w<-.5&&props.w> -1.5&&snow<.5){gl_Position=vec4(2.,2.,2.,1.);return;}
- if(snow>.5&&paint.a==3.)p.y+=.09*max(0.,position.y);
- if(snow>.5&&props.w< -1.5)p.y=p.y*.59+.036;
+ p=plantedPosition();
+ if(p.w==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
  #endif
  gl_Position=projectionMatrix*modelViewMatrix*p;
  }`,`void main(){
@@ -39,21 +54,23 @@ const depthPass=glsl(`
  gl_FragColor=vec4(floor(z)/255.,fract(z),0.,1.);
  }`,{},{side:T.DoubleSide})
 function castShadows(){
- if(season===snow.value)return
+ if(shadowKey===lightKey||daylight.value.z===0)return
  const hidden=scene.children.filter(m=>m.visible&&(m===roads||m.material?.transparent))
  for(const m of hidden)m.visible=false
  scene.overrideMaterial=depthPass
  renderer.setClearColor(0xffffff,1);renderer.setRenderTarget(sunMap);renderer.render(scene,sunCam)
  renderer.setClearColor(0,0);scene.overrideMaterial=null
  for(const m of hidden)m.visible=true
- season=snow.value
+ shadowKey=lightKey
 }
 const code=`
-uniform float snow;
+uniform float snow,season;
+uniform vec3 sunDir,sunTint;
+uniform vec4 daylight,skySun;
 uniform mat4 sunVP;
 uniform sampler2D shadeMap;
 float shadeAt(vec3 world,vec3 norm){
- if(night>.5||cameraPosition.y<0.)return 0.;
+ if(daylight.z<=0.||cameraPosition.y<0.)return 0.;
  vec3 p=(sunVP*vec4(world+norm*.103,1.)).xyz*.5+.5;
  float shadow=0.;
  for(int i=0;i<${reduced?4:9};i++){
@@ -62,7 +79,7 @@ float shadeAt(vec3 world,vec3 norm){
   float blocker=dot(texture2D(shadeMap,uv).rg,vec2(1.,1./255.));
   shadow+=smoothstep(.00029,.00132,p.z-blocker);
  }
- return shadow/${reduced?'4.':'9.'};
+ return daylight.z*shadow/${reduced?'4.':'9.'};
 }
 float hash(vec2 p){
  vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
@@ -75,24 +92,42 @@ float noise(vec2 p){
 vec3 powder(float light,float grain){
  vec3 shade=mix(vec3(.605,.707,.827),vec3(.235,.315,.463),night);
  vec3 bright=mix(vec3(.953,.956,.955),vec3(.58,.683,.807),night);
- return mix(shade,bright,clamp(light,0.,1.))+.043*(grain-.5);
+ return mix(shade,bright,clamp(light,0.,1.))*mix(vec3(1.),vec3(1.13,.85,.78),daylight.x)+.043*(grain-.5);
 }
 `
 const instMat=glsl(`
-uniform float snow;
-attribute vec4 paint;
-attribute vec4 props;
+${seasonalVertex}
 varying vec4 C, P;
 varying vec3 N,W,Q;
-void main(){
- vec4 world=instanceMatrix*vec4(position,1.);
- if(props.w<-.5 && props.w> -1.5 && snow<.5){gl_Position=vec4(2.,2.,2.,1.);return;}
- if(snow>.5){
-  if(paint.a==3.)world.y+=.09*max(0.,position.y);
-  if(props.w< -1.5)world.y=world.y*.59+.036;
+vec3 planting(vec3 base){
+ float t=props.y;
+ if(props.w== -2.){
+  if(season==1.)return props.x<2.?vec3(.38,.48,.83):vec3(.68,.56,.91);
+  if(season==2.)return props.x<2.?vec3(1.,.72,.17):vec3(.82,.31,.095);
+  return base;
  }
+ if(paint.a!=3.)return base;
+ if(props.x==4.)return base*(season==1.?vec3(.77,1.08,1.09):vec3(1.));
+ if(season==0.){
+  if(props.x==1.)return mix(vec3(.96,.39,.54),vec3(1.08,.93,.91),t);
+  return mix(base,vec3(.61,.8,.24),.22+.33*t);
+ }
+ if(season==1.){
+  vec3 green=mix(vec3(.045,.278,.17),vec3(.38,.65,.17),t);
+  return mix(green,base,.19);
+ }
+ if(season==2.){
+  if(props.x==3.||t>.79)return mix(vec3(.96,.52,.04),vec3(1.07,.88,.205),t);
+  if(props.x==0.)return mix(base,vec3(.72,.39,.11),.48);
+  return mix(vec3(.62,.056,.036),vec3(1.,.56,.044),t*1.25);
+ }
+ return base*vec3(.65,.8,.91);
+}
+void main(){
+ vec4 world=plantedPosition();
+ if(world.w==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
  W=world.xyz;Q=position;
- C=paint;P=props;
+ C=vec4(planting(paint.rgb),paint.a);P=props;
  mat3 m=mat3(instanceMatrix);
  N=normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
  gl_Position=projectionMatrix*viewMatrix*world;
@@ -104,13 +139,17 @@ ${code}
 void main(){
  if(cameraPosition.y<0.&&W.y<.05)discard;
  vec3 n=normalize(N),v=normalize(cameraPosition-W);
- float sun=max(0.,dot(n,normalize(vec3(-.64,.77,.32))));
+ float sun=max(0.,dot(n,sunDir));
  vec3 c=C.rgb*(vec3(.61,.59,.585)+vec3(.5,.47,.415)*sun+.08*n.y);
- c*=mix(vec3(1.),vec3(.32,.395,.56),night);
+ c*=mix(sunTint,vec3(.32,.395,.56),night);
+ vec3 apricot=mix(vec3(1.,.59,.37),vec3(1.,.39,.12),daylight.y);
+ c+=daylight.x*sun*C.rgb*apricot*.34;
  float f=C.a;
  float reflectance=1.;
  if(f<.5){
    c*=.85+.15*smoothstep(0.,1.4,W.y);
+   if(P.x==5.)c+=C.rgb*vec3(.61,.34,.36)*night;
+   if(P.w== -2.)c+=C.rgb*.23*night;
  }else if(f<1.5){
    c=C.rgb;
  }else if(f<2.5){
@@ -126,6 +165,13 @@ void main(){
    c*=.37+.28*max(0.,n.y)+.62*grain+.31*clump+.14*Q.y;
    c+=vec3(.18,.154,.06)*pow(1.-max(0.,dot(n,v)),3.)*sun;
    c+=vec3(.17,.126,.054)*pow(sun,4.)*grain;
+   if(season==0.&&P.x==1.){
+    float blossom=smoothstep(.38,.8,grain+.1*clump);
+    c+=vec3(.23,.178,.19)*blossom*(.32+.68*sun);
+    c+=night*C.rgb*vec3(.54,.31,.34)*(.41+.59*clump);
+   }else if(season==2.&&P.x!=4.){
+    c+=night*C.rgb*vec3(.55,.36,.13)*(.31+.69*clump);
+   }
  }else if(abs(n.y)<.5){
    bool side=abs(Q.x)>.49995;
    float x=side?Q.z:Q.x;
@@ -145,7 +191,7 @@ void main(){
    float row=hash(vec2(index.y,P.w));
    float suite=hash(vec2(floor(index.x/3.),index.y)+P.w);
    glass*=.83+id*.29;
-   float lit=smoothstep(.52,.66,id*.6+.4*suite+.09*night);
+   float lit=smoothstep(.52,.66,id*.6+.4*suite+.105*night);
    if(f<4.5){
     lit=mix(lit,smoothstep(.39,.7,suite),.58)*(.37+.63*row);
     glass+=vec3(.23,.213,.165)*pow(glare,10.)*skyline;
@@ -164,6 +210,9 @@ void main(){
    lamp+=vec3(.18,.12,.065)*smoothstep(.72,.86,t.y)*(1.-blind);
    lamp*=.83+.17*smoothstep(.0,.16,edge.x);
    glass*=mix(vec3(1.),vec3(.23,.32,.52),night);
+   // Rooms dim in clusters after midnight. West/east glazing catches the low sun.
+   lit*=1.-daylight.w*smoothstep(.22,.62,hash(vec2(floor(index.y*.5),P.w)+floor(index.x/4.)))*.86;
+   glass+=daylight.x*apricot*(.13+.45*sun+.33*pow(glare,4.))*(.58+.42*column);
    vec3 interior=mix(glass,lamp,lit);
    if(f<4.5){c=mix(c,glass,.43);c+=.12*glare;}
    c=mix(c,interior,pane);
@@ -214,12 +263,14 @@ function draw(geo,x,y,z,w,h,d,col,finish=0,rot=0,props=[0,0,0,0]){
  batch.colors.push((col>>16)/255,((col>>8)&255)/255,(col&255)/255,finish)
  batch.props.push(...props)
 }
-function flush(){
- for(let [geo,b] of batches){
+function flush(parent=scene){
+ for(let [source,b] of batches){
+  // Seasonal groups share primitive shapes but own their instance attributes.
+  const geo=parent===scene?source:source.clone()
   geo.setAttribute('paint',new T.InstancedBufferAttribute(new Float32Array(b.colors),4))
   geo.setAttribute('props',new T.InstancedBufferAttribute(new Float32Array(b.props),4))
   let m=new T.InstancedMesh(geo,instMat,b.matrix.length/16)
-  m.instanceMatrix.array.set(b.matrix);scene.add(m)
+  m.instanceMatrix.array.set(b.matrix);parent.add(m)
   if([leaf,pole,ball,shrub].includes(geo)){
    const low=geo===pole?new T.CylinderGeometry(1,1,1,4,1,true):geo===shrub?new T.OctahedronGeometry():new T.IcosahedronGeometry(1)
    for(let name of ['paint','props'])low.setAttribute(name,geo.attributes[name])
@@ -229,9 +280,9 @@ function flush(){
  batches.clear()
 }
 const box=(...a)=>draw(cube,...a),round=(x,y,z,r,h,c,f=0)=>draw(disc,x,y,z,r,h,r,c,f)
-function rod(a,b,r,c,f=0){
+function rod(a,b,r,c,f=0,props){
  let d=b.clone().sub(a),m=a.clone().lerp(b,.5)
- draw(pole,...m,r,d.length(),r,c,f,new T.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()))
+ draw(pole,...m,r,d.length(),r,c,f,new T.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()),props)
 }
 const halos=[]
 function glow(x,y,z,size,intensity=1){halos.push(x,y,z,size,intensity)}
@@ -246,16 +297,19 @@ function lights(){
  pos.xy+=position.xy*light.w;pos.z+=.16;gl_Position=projectionMatrix*pos;}`,`
  varying vec2 v;varying float l;uniform float night;
  void main(){float d=length(v);float a=pow(max(1.-d,0.),3.5);
- gl_FragColor=vec4(vec3(1.,.51,.143)*a*l*(1.+.48*night)+vec3(1.,.91,.69)*smoothstep(.125,.01,d)*l,1.);
- }`,{},{transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+ // Only the bright part of the lamp contributes to the silhouette mask.
+ gl_FragColor=vec4(vec3(1.,.51,.143)*a*l*(1.+.48*night)+vec3(1.,.91,.69)*(1.-smoothstep(.01,.125,d))*l,a*.23);
+ }`,{},{transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor}))
  m.frustumCulled=false;scene.add(m)
 }
 const basicVert=`varying vec2 v;varying vec3 w;void main(){v=uv;w=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
 const mirror=new T.WebGLRenderTarget(880,520),mirrorVP={value:new T.Matrix4()}
-const ripples={value:[v2(-7.4,4.7),v2(-8.8,5.48),v2(9.2,7.3),v2(10.8,6.7)]}
+const ripples={value:Array.from({length:4},()=>v2(0,0))}
+const headings={value:Array.from({length:4},()=>v2(1,0))}
 const waterMat=glsl(basicVert,`
  uniform sampler2D mirror,bed;uniform mat4 mirrorVP;uniform float night;
- uniform vec2 ripples[4],viewport;
+ uniform vec3 deepWater,shallows;
+ uniform vec2 ripples[4],headings[4],viewport;
  uniform sampler2D sceneColor;
  uniform float overlay,phase;
  varying vec3 w;
@@ -276,9 +330,15 @@ const waterMat=glsl(basicVert,`
  float n=noise(wind*vec2(1.28,7.2)+swell*1.43)+.45*noise(wind*vec2(3.1,17.))-.725;
  float crest=0.;
  for(int i=0;i<4;i++){
-  float d=distance(p,ripples[i]);
+  vec2 local=p-ripples[i];
+  float d=length(local);
+  if(d>2.8)continue;
+  float tail=-dot(local,headings[i]);
+  float across=abs(dot(local,vec2(-headings[i].y,headings[i].x)));
+  float wake=abs(across-.34*tail-.12+.044*n);
   float wave=cos(d*19.+float(i)-phase*2.45);
-  crest+=smoothstep(.53,1.,wave)*(1.-smoothstep(.38,1.45,d));
+  crest+=.7*smoothstep(.53,1.,wave)*(1.-smoothstep(.3,1.08,d));
+  crest+=(1.-smoothstep(.018,.106,wake))*smoothstep(.01,.34,tail)*(1.-smoothstep(.39,2.45,tail))*(.86+.35*n);
  }
  vec4 proj=mirrorVP*vec4(w,1.);
  vec2 uv=proj.xy/proj.w*.5+.5;
@@ -286,8 +346,7 @@ const waterMat=glsl(basicVert,`
  vec3 r=texture2D(mirror,uv).rgb;
  float l=dot(r,vec3(.25,.6,.15));
  float depth=.14+.28*noise(p*.19)+.69*shore.r+.074*swell+.061*n;
- vec3 resin=mix(vec3(.007,.216,.219),vec3(.073,.667,.575),depth);
- if(snow>.5)resin=mix(vec3(.04,.222,.282),vec3(.43,.701,.728),depth);
+ vec3 resin=mix(deepWater,shallows,depth);
  resin*=mix(vec3(1.),vec3(.24,.43,.61),night);
  resin*=1.-.48*shadeAt(w,vec3(0.,1.,0.));
  float fres=pow(1.-abs(eye.y),2.);
@@ -296,6 +355,26 @@ const waterMat=glsl(basicVert,`
  c+=vec3(.37,.226,.091)*(sparkle*(.51+.79*night)+shore.g*(.4+.53*night))*(.96+n);
  c+=vec3(.28,.39,.36)*crest+.093*n;
  c+=vec3(.58,.58,.49)*smoothstep(.5,.705,n)*swell*(1.-night*.5);
+ if(daylight.x>.001){
+  // Reflection follows the horizontal half-angle of the actual light and
+  // eye. Only ambient twilight remains when looking away from the sun.
+  vec2 toward=normalize(sunDir.xz);
+  vec2 sight=normalize(-eye.xz+vec2(.000001));
+  float facing=smoothstep(.54,.97,dot(toward,sight))*skySun.w;
+  float dx=sight.x*toward.y-sight.y*toward.x+.084*n;
+  float broad=exp(-abs(dx)*6.2);
+  float streak=exp(-abs(dx)*22.)*smoothstep(-.29,.43,n+.22*(swell-.5));
+  vec3 reflection=mix(vec3(1.,.61,.51),vec3(1.,.39,.112),daylight.y);
+  c=mix(c,vec3(.16,.13,.26)+reflection*(.168+.38*broad*facing),daylight.x*.58);
+  c+=daylight.x*facing*(reflection*(.13+.27*broad+.79*streak)+vec3(1.,.8,.41)*streak*.51)*(.85+.46*n);
+ }
+ if((season==0.||season==2.)&&shore.r>.16){
+  vec2 cell=p*4.8;
+  float seed=hash(floor(cell));
+  vec2 leaf=(fract(cell)-.5)*vec2(1.1,1.85);
+  float drift=smoothstep(.915,.99,seed)*(1.-smoothstep(.14,.42,length(leaf)))*smoothstep(.16,.56,shore.r);
+  c=mix(c,(season==0.?vec3(1.,.81,.83):vec3(1.,.59,.12))*(1.-night*.6),drift);
+ }
  if(overlay>.5){
   c=(c-.37)*1.065+.37;
   c*=1.04-.32*dot(screenUV-.5,screenUV-.5);
@@ -303,14 +382,14 @@ const waterMat=glsl(basicVert,`
  }
  // A reserved alpha value identifies unobstructed water even with multisampling.
  gl_FragColor=vec4(c,overlay>.5?1.:244./255.);
- }`,{mirror:{value:mirror.texture},mirrorVP,bed:{value:null},ripples,
+ }`,{mirror:{value:mirror.texture},mirrorVP,bed:{value:null},ripples,headings,
  viewport:{value:v2(1,1)},sceneColor:{value:null},overlay:{value:0},phase:{value:0}})
 // Reuse the frozen frame, its water mask and its reflection while the camera is at rest.
 const surface=new T.Scene()
 function waveFrame(){
  if(!surface.children.length)surface.add(new T.Mesh(water.geometry,waterMat))
  const u=waterMat.uniforms
- u.sceneColor.value=still.texture;u.overlay.value=1
+ u.sceneColor.value=playing?moving.texture:still.texture;u.overlay.value=1
  renderer.getDrawingBufferSize(u.viewport.value)
  waterMat.depthWrite=waterMat.depthTest=renderer.autoClear=false
  try{renderer.render(surface,camera)}
@@ -333,6 +412,7 @@ const post=glsl(`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.
  uniform sampler2D tex,depthMap;
  uniform vec2 px;
  uniform float night,focus,quality,hasDepth;
+ uniform vec3 wallTint;
  ${code}
  void main(){
  vec4 color=texture2D(tex,v);
@@ -357,9 +437,30 @@ const post=glsl(`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.
  float beam=pow(max(0.,cos(v.x*15.-.88)),8.);
  vec3 wall=vec3(.152,.128,.117)+vec3(.118,.079,.045)*beam+.028*noise(v*vec2(15.,2.));
  wall-=.021*exp(-140.*abs(fract(v.x*4.6+.28)-.5));
+ wall*=wallTint;
  wall=mix(wall,wall*vec3(.42,.54,.81),night);
  wall=mix(wall,wall*vec3(.68,.99,1.43)+vec3(.025,.046,.078)*(1.-night*.6),snow);
+ // An illuminated cyclorama behind the physical miniature, masked by the
+ // actual city silhouette. The disc descends behind the buildings.
+ if(daylight.x>.001){
+  vec2 d=(v-skySun.xy)*vec2(skySun.z,1.);
+  float radius=length(d);
+  float h=smoothstep(.51,1.06,v.y);
+  vec3 high=mix(vec3(.254,.322,.61),vec3(.255,.161,.39),daylight.y);
+  vec3 low=mix(vec3(1.,.565,.36),vec3(1.,.314,.087),daylight.y);
+  vec3 sky=mix(low,high,h);
+  float cloud=.55*noise(v*vec2(5.,43.))+.29*noise(v*vec2(13.,96.))+.16*noise(v*vec2(36.,142.));
+  float veil=smoothstep(.43,.79,cloud);
+  sky+=veil*mix(vec3(.39,.152,.095),vec3(.36,.121,.033),daylight.y)*(.53+.47*h);
+  sky+=skySun.w*vec3(1.,.49,.135)*exp(-radius*5.7)*(.49+.4*daylight.y);
+  sky+=skySun.w*vec3(1.,.61,.167)*exp(-radius*23.)*(.52+.36*daylight.y);
+  sky=mix(sky,vec3(1.12,1.05,.946)-.096*veil,skySun.w*(1.-smoothstep(.026,.028,radius)));
+  sky=mix(sky,vec3(.135,.18,.39)+vec3(.43,.161,.135)*(1.-h),smoothstep(.73,.995,night));
+  wall=mix(wall,sky,daylight.x*smoothstep(.32,.58,v.y));
+ }
  vec3 c=wall*(1.-min(1.,color.a*255./244.))+color.rgb+glow;
+ float axial=abs(v.x-skySun.x)*skySun.z;
+ c+=daylight.x*skySun.w*vec3(1.,.431,.183)*.24*exp(-axial*5.-abs(v.y-skySun.y)*4.8);
  c=(c-.37)*1.065+.37;
  c*=1.04-.32*dot(v-.5,v-.5);
  c+=(hash(v*358.)-.5)*.016;
@@ -368,7 +469,8 @@ const post=glsl(`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.
 screen.add(new T.Mesh(new T.PlaneGeometry(2,2),post))
 function display(dist,fast){
  fast=fast||reduced
- const buf=fast?moving:still
+ projectSun()
+ const buf=fast||playing?moving:still
  for(let {m,low} of levels)m.geometry=low
  mirrorCam.copy(camera);mirrorCam.position.y*=-1
  let dir=camera.getWorldDirection(V());dir.y*=-1
@@ -380,7 +482,15 @@ function display(dist,fast){
  if(!fast)for(let {m,geo} of levels)m.geometry=geo
  floorMesh.visible=water.visible=true
  renderer.setRenderTarget(buf);renderer.render(scene,camera)
+ if(fast)drawActors(null)
  let u=post.uniforms;u.tex.value=buf.texture;u.depthMap.value=buf.depthTexture||buf.texture
  u.quality.value=fast?0:1;u.focus.value=dist;u.px.value.set(1/buf.width,1/buf.height)
- renderer.setRenderTarget(null);renderer.render(screen,ortho)
+ if(!fast){
+  particleMat.uniforms.sceneDepth.value=buf.depthTexture
+  weatherBase.setSize(buf.width,buf.height)
+  renderer.setRenderTarget(weatherBase);renderer.render(screen,ortho)
+  renderer.setRenderTarget(null);drawWeather()
+ }else{
+  renderer.setRenderTarget(null);renderer.render(screen,ortho)
+ }
 }

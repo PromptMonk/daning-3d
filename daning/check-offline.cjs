@@ -4,9 +4,20 @@ const read=p=>fs.readFileSync(p,'utf8')
 const html=read('../Daning.html'),lite=read('../Daning-lite.html')
 assert.equal(html,read('page.html'))
 assert(!lite.includes('<script')&&!lite.includes('<canvas'))
+const songs=JSON.parse(html.match(/const musicFiles=(\[.+?\])\n/)[1])
+assert.equal(songs.length,4)
+assert.equal(new Set(songs).size,4)
+for(const [i,id] of ['spring','summer','autumn','winter'].entries()){
+ assert.ok(!lite.includes(songs[i]))
+ assert.ok(Buffer.from(songs[i],'base64').equals(fs.readFileSync('audio/'+id+'.mp3')))
+}
+console.log('All four distinct tracks match the offline music files.')
 for(const doc of [html,lite]){
+ const logos=[...doc.matchAll(/class="brand"[^>]+src="data:image\/png;base64,([^"]+)"/g)]
+ assert.equal(logos.length,doc===html?2:1)
+ for(const [,png] of logos)assert.ok(Buffer.from(png,'base64').equals(fs.readFileSync('brand.png')))
  const ids=Array.from(doc.matchAll(/name="scene" id="snap-(\w+)"/g),m=>m[1])
- assert.deepEqual(ids,['view','night','winter','winterNight','lake','circus','mall','places'])
+ assert.deepEqual(ids,['springRise','view','springSet','night','summerRise','summer','summerSet','summerNight','autumnRise','autumn','autumnSet','autumnNight','winterRise','winter','winterSet','winterNight','lake','circus','mall','places'])
  assert(doc.includes('id="snap-view" autocomplete="off" checked'))
  for(let id of ids){
   assert(doc.includes('for="snap-'+id+'"'))
@@ -17,11 +28,11 @@ for(const doc of [html,lite]){
 }
 const scripts=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>new vm.Script(m[1]))
 assert.equal(scripts.length,3)
-console.log('Both entry files match. Full and lite galleries each contain all eight views.')
+console.log('Both entry files match. Full and lite galleries each contain all twenty views.')
 function env(){
  const classes=new Set(),nodes={}
  function element(id){
-  return nodes[id]??={hidden:false,events:{},style:{},classList:{contains:k=>k==='active'&&!!nodes[id].active},getContext:()=>null,
+  return nodes[id]??={hidden:false,events:{},style:{},dataset:{},classList:{contains:k=>k==='active'&&!!nodes[id].active},getContext:()=>null,
    addEventListener(type,fn){this.events[type]=fn},setAttribute(){}}
  }
  const context=vm.createContext({
@@ -50,8 +61,8 @@ for(let pixel of [0,255]){
 const t=env()
 t.boot.firstFrame(mockRenderer(127))
 assert(t.live())
-t.element('snow').active=true
-t.element('night').active=true
+t.element('seasons').dataset.season='winter'
+t.element('timeline').dataset.preview='Night'
 t.element('showStill').onclick()
 assert.equal(t.element('snap-winterNight').checked,true)
 assert(!t.live())

@@ -18,9 +18,11 @@ window.daning=(function(){
  byId('model').addEventListener('webglcontextlost',()=>fail('图形连接中断'))
  byId('showStill').onclick=()=>{
   manual=true
-  const snow=byId('snow').classList.contains('active')
-  const night=byId('night').classList.contains('active')
-  byId('snap-'+(snow?(night?'winterNight':'winter'):(night?'night':'view'))).checked=true
+  const key=byId('seasons').dataset.season
+  const preview=byId('timeline').dataset.preview
+  const id=preview==='Rise'||preview==='Set'?key+preview:
+    key==='spring'?(preview==='Night'?'night':'view'):key+(preview==='Night'?'Night':'')
+  byId('snap-'+id).checked=true
   gallery('静态预览 · 请用下方按钮切换画面')
   retry.textContent='返回 3D'
  }

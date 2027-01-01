@@ -338,6 +338,7 @@ for(let [x,z] of [[-6,-21],[-7,-27],[15,-20],[17,-29],[11,-31],[22,-5],[30,-4],[
  ellipse(x,z,2.3,1.64,'#e8d9be');ellipse(x,z,2.15,1.54,'#657936')
  for(let i=0;i<8;i++)tree(x+rng()*2.6-1.3,z+rng()*1.56-.78,.42+rng()*.86)
 }
+const shoreVisitors=[]
 for(let i=0;i<340;i++){
  let p=bank[i],a=bank[(i+1)%340].clone().sub(p).normalize()
  const x=p.x+a.z*.82,z=p.z-a.x*.82
@@ -349,11 +350,8 @@ for(let i=0;i<340;i++){
   for(let side of [-.36,.36])box(x+side*a.x,.078,z+side*a.z,.078,.15,.22,0x514639,0,ang)
  }
  if(i%19===0||i%23===7){
-  let u=p.x+a.z*.62,v=p.z-a.x*.62
-  shade(u,v,.19,.12)
-  draw(pole,u,.143,v,.054,.27,.054,0x453938)
-  draw(pole,u,.33,v,.082,.204,.082,choose([ivory,0xbf582b,0xfae0be,0x567178,0x7a4031]))
-  draw(ball,u,.48,v,.07,.073,.071,0x4c3929)
+  shoreVisitors.push({x:p.x+a.z*.62,z:p.z-a.x*.62,yaw:Math.atan2(a.x,-a.z),
+   coat:choose([ivory,0xbf582b,0xfae0be,0x567178,0x7a4031])})
  }
 }
 for(let i=0;i<180;i++){
@@ -392,5 +390,7 @@ function snowman(x,z,s){
 }
 snowman(-2,25.36,1.09)
 snowman(-.63,25.39,.73)
+// Two groves frame the central flower meadow.
+for(const [x,z,s] of [[-14,28.35,1.34],[-12.35,29.42,1.13],[-10.39,29.38,1.49],[-8.57,30.27,1.02],[3,29.24,1.16],[4.53,30.16,1.4],[6,31,1.03],[11,26.26,1.61],[12.64,27.24,1.25],[14.42,26.63,1.18]])tree(x,z,s)
 const floorMesh=board()
 flush();lights()

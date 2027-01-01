@@ -8,7 +8,11 @@ p.on('pageerror',e=>{console.error(e);process.exitCode=1})
 p.on('console',msg=>{if(msg.type()==='error')console.error(msg.text())})
 await p.goto(require('url').pathToFileURL(require('path').resolve('Daning.html')).href)
 console.log('document',await p.title())
-const snap=async(name,ms=1300)=>{await p.waitForTimeout(ms);await p.screenshot({path:'daning/'+name+'.jpg',quality:95,timeout:45000})}
+// UI diagnostics must not replace the clean renders bundled by build.cjs.
+const path=require('node:path')
+const output=require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'daning-ui-'))
+console.log('UI screenshots:',output)
+const snap=async(name,ms=1300)=>{await p.waitForTimeout(ms);await p.screenshot({path:path.join(output,name+'.jpg'),quality:95,timeout:45000})}
 await p.waitForSelector('body.live #model',{state:'visible',timeout:20000})
 await snap('view',300)
 if(!mode)return

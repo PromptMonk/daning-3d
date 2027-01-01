@@ -1,4 +1,15 @@
 const icons={
+ music:'M9 17V6L21 3V14M9 10L21 7M9 17A3.5 2.8 0 1 1 2 17A3.5 2.8 0 1 1 9 17M21 14A3.5 2.8 0 1 1 14 14A3.5 2.8 0 1 1 21 14',
+ chevron:'M5 9L12 16L19 9',
+ speaker:'M3 9H7L13 4V20L7 15H3Z M16 9Q19 12 16 15 M19 6Q25 12 19 18',
+ pulse:'M2 13H6L9 5L13 19L16 10L18 13H22',
+ car:'M3 11L6 5H18L21 11 M3 11H21L22 13V18H2V13Z M5 14H7 M17 14H19 M5 18V20M19 18V20',
+ walk:'M15 4A2 2 0 1 1 11 4A2 2 0 1 1 15 4 M6 12L8 9L12 8L15 12L19 13 M12 8L10 14L15 17L16 22 M10 14L8 19L4 21',
+ gull:'M2 7Q8 6 12 12Q15 6 22 6Q16 9 13 16L11 17Q9 10 2 7Z',
+ blossom:'M12 8C7-1 2 7 7 10C-2 11 2 19 8 16C5 24 15 23 14 17C21 23 25 13 17 12C25 7 16 1 12 8Z M14.3 12.5A2.3 2.3 0 1 1 9.7 12.5A2.3 2.3 0 1 1 14.3 12.5Z',
+ lotus:'M12 20C6 15 7 9 12 3C17 9 18 15 12 20Z M8.4 10Q5 7 2 7Q2 21 12 20Q22 21 22 7Q19 7 15.6 10 M2 16Q5 21 12 20Q19 21 22 16',
+ maple:'M12 22V15 M12 18L5 19L6 16L2 12L5 11L4 7L9 10L8 5L10 6L12 2L14 6L16 5L15 10L20 7L19 11L22 12L18 16L19 19L12 18',
+ wind:'M2 9H12A3 3 0 1 0 9 6 M3 13H19A2.7 2.7 0 1 0 16.3 10.3 M6 17H14A2.3 2.3 0 1 1 11.7 19.3',
  snow:'M12 2V22 M9 4L12 7L15 4 M9 20L12 17L15 20 M3.34 7L20.66 17 M3.58 10.6L7.67 9.5L6.58 5.4 M17.42 18.6L16.33 14.5L20.42 13.4 M3.34 17L20.66 7 M3.58 13.4L7.67 14.5L6.58 18.6 M17.42 5.4L16.33 9.5L20.42 10.6',
  layers:'M2 8L12 2 22 8 12 14Z M2 12L12 18 22 12 M2 16L12 22 22 16',
  pin:'M12 22C4 13 4 11 4 9A8 8 0 1 1 20 9Q20 13 12 22 M15 9A3 3 0 1 1 9 9A3 3 0 1 1 15 9',
@@ -25,17 +36,23 @@ const presets=[
  [-2,1,-37.5,.52,1.25,83],
  [-48,1,-5,-.6,.87,55],
  [0,1,-7,0,1.18,202],
- [0,1,-7,0,1.51,216]
+ [0,1,-7,0,1.51,216],
+ [-47.3,1,-34.6,.235,.788,26.2],
+ [0,.6,5,-.22,.26,29],
+ [-3.6,5.7,3,.25,.46,39],
+ [-1.6,1.4,-8,.51,.392,20.6],
+ [-16,2.35,4.44,.34,.535,8.6]
 ]
 let state=presets[0].slice(),tween,queued=false,settle,mode=0,index=0
 const nav=[...document.querySelectorAll('nav button')],tools=[...document.querySelectorAll('aside button')]
 function mark(btn,on){btn.classList.toggle('active',on);btn.setAttribute('aria-pressed',on)}
 function select(n){index=n;nav.forEach((b,i)=>mark(b,i===n))}
-function go(n){
+function go(n,target=presets[n].slice()){
+ clearFade()
  select(n)
- const target=presets[n].slice()
+ const heading=target[3]
  target[3]=state[3]+Math.atan2(Math.sin(target[3]-state[3]),Math.cos(target[3]-state[3]))
- tween={from:state.slice(),to:target,start:performance.now(),time:window.matchMedia('(prefers-reduced-motion: reduce)').matches?1:980}
+ tween={heading,from:state.slice(),to:target,start:performance.now(),time:window.matchMedia('(prefers-reduced-motion: reduce)').matches?1:980}
  schedule()
 }
 const places=[
@@ -68,6 +85,7 @@ function updateLabels(){
  }
 }
 function resize(){
+ clearFade()
  let w=innerWidth,h=innerHeight
  if(w<2||h<2)return
  const ratio=Math.min(devicePixelRatio,1.5,Math.sqrt((reduced?800000:2400000)/(w*h)))
@@ -79,28 +97,91 @@ function resize(){
  moving.setSize(Math.max(1,Math.floor(w*f)),Math.max(1,Math.floor(h*f)));mirror.setSize(Math.min(reduced?512:1080,w),Math.min(reduced?320:670,h))
  schedule()
 }
-let flowing=false,waveTimer
+let dragging=false,drifting=false,motionTimer,motionFrame,lastFrame=0
+const lessMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
+const layers=Object.keys(cityMotion.clocks)
+const enabled=new Set(!reduced&&!lessMotion.matches?layers:[])
+let flowing=enabled.has('waves'),resumeLayers=layers
 const phase=waterMat.uniforms.phase
-$('waves').hidden=reduced
-$('waves').onclick=()=>{
+$('motion').hidden=$('waves').hidden=$('drift').hidden=reduced
+function showLayers(open){
+ $('motion').setAttribute('aria-expanded',open)
+ $('life').hidden=!open
+ if(open)$('help').style.display='none'
+}
+function syncLayers(){
+ for(const id of layers)$(id).setAttribute('aria-pressed',enabled.has(id))
+ $('motion').classList.toggle('running',enabled.size>0)
+ $('master').textContent=enabled.size?'全部暂停':resumeLayers.length===layers.length?'全部播放':'恢复播放'
+ flowing=enabled.has('waves')
+}
+syncLayers()
+function changeLayers(){
+ const bakeWater=flowing&&!enabled.has('waves')
+ syncLayers()
+ if(bakeWater||queued||tween||dragging||scrubbing){schedule();return}
+ clearTimeout(motionTimer);cancelAnimationFrame(motionFrame)
+ lastFrame=performance.now()
+ animate()
+}
+$('motion').onclick=()=>showLayers($('life').hidden)
+document.addEventListener('pointerdown',e=>{
+ if(!$('life').hidden&&!$('life').contains(e.target)&&!$('motion').contains(e.target))showLayers(false)
+})
+for(const id of layers)$(id).onclick=()=>{
  if(reduced)return
- flowing=!flowing
- mark($('waves'),flowing)
- if(!flowing)phase.value=0
+ if(enabled.has(id))enabled.delete(id)
+ else enabled.add(id)
+ resumeLayers=layers
+ changeLayers()
+}
+$('master').onclick=()=>{
+ if(reduced)return
+ if(enabled.size){
+  resumeLayers=[...enabled]
+  enabled.clear()
+ }else for(const id of resumeLayers)enabled.add(id)
+ changeLayers()
+}
+for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{
+ showLayers(false)
+ $('motion').focus()
+ mode=0;roads.visible=false;tools.forEach((button,i)=>mark(button,i===0))
+ go(+b.dataset.view)
+}
+$('drift').onclick=()=>{
+ if(reduced)return
+ drifting=!drifting
+ mark($('drift'),drifting)
+ if(drifting)prepareWeather()
+ else elapsed.value=0
  schedule()
 }
-function nextWave(){
- clearTimeout(waveTimer)
- if(!flowing||document.hidden||!boot.running()||!document.body.classList.contains('live'))return
- waveTimer=setTimeout(()=>requestAnimationFrame(()=>{
-  if(queued||dragging||tween||!flowing||document.hidden||!boot.running()||!document.body.classList.contains('live'))return
-  phase.value+=.1
-  waveFrame()
-  nextWave()
- }),90)
+function advanceEffects(time){
+ const dt=lastFrame?clamp((time-lastFrame)/1000,0,.15):0
+ lastFrame=time
+ if(enabled.size&&dt){
+  for(const id of enabled){
+   if(id==='birds'&&cityMotion.roosting)continue
+   cityMotion.clocks[id]+=dt
+  }
+  phase.value=cityMotion.clocks.waves
+  cityMotion.update()
+ }
+ if(drifting)elapsed.value+=dt
+}
+function animate(){
+ if(!(enabled.size||drifting)||document.hidden||!boot.running()||!document.body.classList.contains('live'))return
+ if(!drifting&&enabled.size===1&&enabled.has('birds')&&cityMotion.roosting)return
+ motionTimer=setTimeout(()=>{motionFrame=requestAnimationFrame(time=>{
+  if(queued||dragging||tween||document.hidden||!boot.running()||!document.body.classList.contains('live'))return
+  advanceEffects(time)
+  drawWeather()
+  animate()
+ })},enabled.size?28:40)
 }
 function schedule(){
- clearTimeout(waveTimer)
+ clearTimeout(motionTimer);cancelAnimationFrame(motionFrame)
  clearTimeout(settle);if(!queued){queued=true;requestAnimationFrame(render)}
 }
 function render(time){
@@ -109,37 +190,102 @@ function render(time){
  if(tween){
   let t=clamp((time-tween.start)/tween.time,0,1),u=t*t*(3-2*t)
   state=tween.from.map((v,i)=>v+(tween.to[i]-v)*u)
-  if(t>=1){state=tween.to.slice();tween=null}
+  // Clear the towers during large sweeps between opposite banks.
+  state[4]=Math.min(1.536,state[4]+.48*Math.sin(PI*u)*smooth(1.1,2.4,Math.abs(tween.to[3]-tween.from[3])))
+  if(t>=1){state=tween.to.slice();state[3]=tween.heading;tween=null}
  }
  let [x,y,z,a,b,d]=state
  let dir=V(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b))
  camera.position.copy(dir).multiplyScalar(d).add(V(x,y,z));camera.lookAt(x,y,z);camera.updateMatrixWorld()
  updateLabels()
- display(d,!!tween||dragging)
+ advanceEffects(time)
+ display(d,!!tween||dragging||scrubbing)
+ if(fade&&!fade.started){
+  const layer=fade
+  layer.started=true
+  layer.animate([{opacity:1},{opacity:0}],{duration:cycling?1050:480,easing:'ease-in-out'}).onfinish=()=>{
+   if(fade===layer)clearFade()
+  }
+ }
  boot.firstFrame(renderer)
  $('status').hidden=true
  if(tween)schedule()
  else if(dragging)settle=setTimeout(()=>{dragging=false;schedule()},165)
- else nextWave()
+ else if(!scrubbing){lastFrame=time;animate()}
 }
-function light(n){night.value=n;mark($('day'),n===0);mark($('night'),n===1);schedule()}
-$('day').onclick=()=>light(0);$('night').onclick=()=>light(1)
-function winter(enabled){
- snow.value=enabled?1:0
- mark($('snow'),enabled)
+let fade=null,cycling=false,cycleTimer,progress
+function clearFade(){
+ if(fade){fade.remove();fade=null}
+}
+function captureSeason(){
+ clearFade()
+ if(!document.body.classList.contains('live')||reduced||lessMotion.matches||tween||dragging)return
+ // A single snapshot dissolves over the next frame without rendering two cities.
+ const layer=document.createElement('canvas')
+ if(!layer.animate)return
+ const source=$('model'),ratio=Math.min(1,1600/source.width)
+ layer.width=Math.round(source.width*ratio);layer.height=Math.round(source.height*ratio)
+ const ctx=layer.getContext('2d')
+ if(!ctx)return
+ ctx.drawImage(source,0,0,layer.width,layer.height)
+ layer.className='seasonFade';layer.setAttribute('aria-hidden','true')
+ source.after(layer);fade=layer
+}
+function scheduleCycle(){
+ clearTimeout(cycleTimer);progress?.cancel()
+ if(!cycling||document.hidden||!document.body.classList.contains('live'))return
+ const duration=8000
+ if(!lessMotion.matches)progress=$('cycle').querySelector('.progress').animate?.(
+  [{strokeDashoffset:'100'},{strokeDashoffset:'0'}],duration)
+ cycleTimer=setTimeout(()=>{
+  if(!document.hidden&&document.body.classList.contains('live')&&!tween&&!dragging)
+   chooseSeason((season.value+1)%calendar.length,true)
+  scheduleCycle()
+ },duration)
+}
+function setCycle(on){
+ cycling=on
+ $('cycle').setAttribute('aria-pressed',on)
+ $('cycle').title=on?'暂停四季轮播':'四季轮播 · 每 8 秒换季'
+ scheduleCycle()
+}
+$('cycle').onclick=()=>setCycle(!cycling)
+document.addEventListener('visibilitychange',scheduleCycle)
+new MutationObserver(scheduleCycle).observe(document.body,{attributes:true,attributeFilter:['class']})
+const music=createMusic()
+function chooseSeason(i,automatic=false){
+ if(!automatic&&cycling)setCycle(false)
+ const {id,effect}=calendar[i]
+ if($('seasons').dataset.season===id)return
+ captureSeason()
+ setSeason(i)
+ calendarClock()
+ $('seasons').dataset.season=id
+ music.onSeason(i)
+ calendar.forEach((item,n)=>mark($(item.id),n===i))
+ $('effectName').textContent=effect
+ $('drift').title='切换'+effect+'动效'
+ if(drifting)prepareWeather()
  schedule()
 }
-$('snow').onclick=()=>winter(!snow.value)
-if(new URLSearchParams(location.search).has('snow'))winter(true)
+calendar.forEach(({id},i)=>$(id).onclick=()=>chooseSeason(i))
+const params=new URLSearchParams(location.search)
+const startTime=params.get('time')
+if(/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/.test(startTime)){
+ const [h,m]=startTime.split(':').map(Number)
+ minutes=h*60+m
+}
+const initialSeason=params.get('season')||(params.has('snow')?'winter':'spring')
+chooseSeason(Math.max(0,calendar.findIndex(item=>item.id===initialSeason)))
+if(startTime==='sunrise'||startTime==='sunset')watchSun(startTime==='sunrise'?'rise':'set')
 $('reset').onclick=()=>modeTo(0)
 $('full').onclick=async()=>{
  try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
  catch{ $('help').style.display='block';$('help').innerText='当前窗口不支持全屏，可在 Edge 或 Chrome 中按 F11。' }
 }
 $('about').onclick=()=>{$('help').style.display=$('help').style.display==='block'?'none':'block'}
-let dragging=false
-function manual(){tween=null;dragging=true;select(-1);schedule()}
-function zoom(f){state[5]=clamp(state[5]*f,20,235);manual()}
+function manual(){clearFade();tween=null;dragging=true;select(-1);schedule()}
+function zoom(f){state[5]=clamp(state[5]*f,state[5]<20?presets[14][5]:20,235);manual()}
 $('plus').onclick=()=>zoom(.8);$('minus').onclick=()=>zoom(1.25)
 const canvas=$('model'),points=new Map()
 function pan(dx,dy){
@@ -167,13 +313,17 @@ canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{points
 window.onkeydown=e=>{
  if(!document.body.classList.contains('live'))return
  if(e.ctrlKey||e.metaKey||e.altKey)return
+ if(/^[1-4]$/.test(e.key))chooseSeason(Number(e.key)-1)
  if(e.key.toLowerCase()==='h')$('ui').hidden=!$('ui').hidden
- if(e.key==='Escape'){$('ui').hidden=false;$('help').style.display='none'}
- if(e.key==='Home')modeTo(0)
+ if(e.key==='Escape'){
+  $('ui').hidden=false;$('help').style.display='none'
+  if(!$('life').hidden){showLayers(false);$('motion').focus()}
+ }
+ if(e.key==='Home'&&e.target!==track&&e.target!==$('volume'))modeTo(0)
  if(e.key==='+'||e.key==='=')zoom(.8)
  if(e.key==='-')zoom(1.25)
 }
 window.onresize=resize
 window.addEventListener('pageshow',resize)
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)resize()})
+document.addEventListener('visibilitychange',()=>{lastFrame=0;if(!document.hidden)resize()})
 resize()

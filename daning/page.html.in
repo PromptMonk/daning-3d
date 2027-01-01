@@ -1,15 +1,17 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>大宁 · 上海城市沙盘</title>
+<title>大宁四季 · 音乐城市沙盘</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:14px "Microsoft YaHei UI","PingFang SC",sans-serif;color:#fff3db;overflow:hidden;user-select:none;background:#241f1d}
 canvas{display:block;position:absolute;inset:0;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
 #ui{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,#0a080835,transparent 18%,transparent 80%,#0a080851)}
-header{position:absolute;top:3.1%;left:2.9%;text-shadow:0 1px 6px #0006}
+.brand{display:block;height:clamp(53px,4.85vw,90px);width:auto;border-radius:14%;box-shadow:0 0 0 1px #efd19862,0 3px 13px #120f0e44}
+header{position:absolute;top:3.1%;left:2.9%;text-shadow:0 1px 6px #0006;display:grid;grid-template-columns:auto auto;column-gap:clamp(10px,1.1vw,21px);align-items:center}
+header .brand{grid-row:1/3}
 h1{margin:0;font:normal clamp(24px,2.35vw,46px)/1.1 Georgia,'Times New Roman',serif;letter-spacing:.27em}
 header div{font:clamp(15px,1.32vw,24px) SimSun,serif;letter-spacing:.26em;margin:10px 0 0 2px}
-header:after{content:'';display:block;width:41px;height:2px;background:linear-gradient(90deg,#f8cc7a,#efbe5f66);margin:13px 2px}
+header:after{content:'';grid-column:2;width:41px;height:2px;background:linear-gradient(90deg,#f8cc7a,#efbe5f66);margin:12px 0 0 2px}
 button{font:inherit;letter-spacing:.05em;display:inline-flex;justify-content:center;align-items:center;position:relative;pointer-events:auto;cursor:pointer;border:1px solid transparent;color:inherit;background:transparent;padding:0;transition:background .2s,color .2s;border-radius:40px}
 button:hover{background:#ffffff1f;color:#ffe2a6}
 button:focus-visible{outline:2px solid #ffdc90;outline-offset:2px}
@@ -18,9 +20,20 @@ svg{height:21px;width:21px;stroke:currentColor;fill:none;stroke-width:1.55;strok
 #top{position:absolute;right:2.4%;top:3.1%;display:flex;gap:17px;align-items:center}
 #light{display:flex;padding:2px}
 #light button{width:48px;height:33px}
-#snow{height:39px;gap:7px;padding:0 14px;color:#ecf6ff}
-#snow.active{background:linear-gradient(135deg,#476680f5,#20394ced);border-color:#c0e7ff;color:#f3fcff;box-shadow:inset 0 0 12px #8dccfa33}
-#snow svg{width:18px;height:18px}
+#seasons{display:flex;align-items:center;padding:2px;gap:1px;position:fixed;top:3.1%;left:50%;transform:translateX(-50%)}
+#spring{--tone:255,174,187}#summer{--tone:139,225,182}#autumn{--tone:255,179,90}#winter{--tone:172,219,255}
+#seasons button{height:35px;gap:7px;padding:0 13px;font-size:14px;white-space:nowrap}
+#seasons svg{height:18px;width:18px;color:rgb(var(--tone))}
+#seasons b{font-weight:400}
+#seasons .active{background:linear-gradient(125deg,rgba(var(--tone),.33),rgba(var(--tone),.08));border-color:rgba(var(--tone),.58);color:#fff;box-shadow:inset 0 0 12px rgba(var(--tone),.09)}
+#seasons #cycle{color:#ffe0a2;width:35px;padding:0;margin-right:2px}
+#cycle:before{content:'';position:absolute;left:0;width:1px;height:14px;background:#fff4df4a}
+#seasons #cycle svg{width:26px;height:26px;stroke-width:1.2}
+#cycle .ring{stroke:#fff2d655}#cycle .progress{stroke-dasharray:100;stroke-dashoffset:100;transform:rotate(-90deg);transform-origin:center}
+#cycle .pause,#cycle[aria-pressed=true] .play{display:none}
+#cycle[aria-pressed=true] .pause{display:block}
+.seasonFade{pointer-events:none;width:100%;height:100%}
+body:not(.live) .seasonFade{display:none}
 #light .active,aside .active{color:#ffdc8d;background:linear-gradient(140deg,#ab7c35aa,#68461a50);border-color:#f8cc7e70;box-shadow:inset 0 0 15px #ffcd6c1c}
 #full{width:36px;height:36px}#full svg{width:25px;height:25px}
 aside{position:absolute;left:1.55%;top:24%;display:grid;padding:10px 7px;gap:7px;border-radius:18px!important}
@@ -32,8 +45,29 @@ nav .active{color:#ffda86}
 nav .active:before{content:'';position:absolute;bottom:6px;width:36px;height:2px;background:#ffdc86;box-shadow:0 0 9px #ffd273}
 #zoom{position:absolute;bottom:5%;right:2%;display:grid;gap:10px}
 #zoom button{width:42px;height:42px}#zoom button:hover{color:#ffe498;border-color:#f5cf78}
-#attribution{position:absolute;bottom:3%;left:2.7%;color:#fff9ebd8;font-size:12px;line-height:1.9;letter-spacing:.08em;text-shadow:0 1px 4px #161616,0 1px 12px #000}
-#waves,#about{font-size:12px;gap:6px;border:0}#waves svg{height:16px;width:16px}#waves.active{color:#ffdc8d}#waves[hidden]{display:none}#about svg{height:15px;width:15px}
+#attribution{display:flex;gap:14px;position:absolute;bottom:3%;left:2.7%;color:#fffaee;font-size:12px;text-shadow:0 1px 4px #161616,0 0 12px #000}
+#attribution button{gap:5px;border:0;min-height:32px;text-shadow:inherit}
+#attribution svg{height:16px;width:16px;filter:drop-shadow(0 1px 3px #171510)}
+#attribution .active{color:#ffdc8d}
+#attribution .active:after{content:'';position:absolute;bottom:1px;height:2px;width:22px;background:#ffdc86;box-shadow:0 0 6px #ffd273}
+#motion[aria-expanded=true],#motion.running{color:#ffdf9b}
+#motion.running svg{filter:drop-shadow(0 0 4px #ffca6c99)}
+#life{position:absolute;bottom:calc(100% + 9px);left:0;width:254px;padding:9px 15px 12px;border-radius:18px;pointer-events:auto;color:#fff4dd;text-shadow:none;max-height:calc(100vh - 205px);overflow:auto}
+#life>div{display:flex;align-items:center;justify-content:space-between;gap:8px;height:40px}
+#life>div:first-child{height:38px;margin-bottom:4px;border-bottom:1px solid #efc28440;padding-bottom:7px}
+#life strong{letter-spacing:.13em;font-size:14px;font-weight:500}
+#life button{padding:0 5px;font-size:13px}
+#life #master,#life [data-view]{color:#f6d28c;font-size:12px}
+#life [data-view]{margin-left:auto;color:#e4d8be}
+#life [data-view]:after{content:'↗';font:14px Georgia}
+#life button[aria-pressed]{width:43px;height:36px}
+#life button[aria-pressed]:before{content:'';width:32px;height:17px;border-radius:14px;background:#ffffff1a;border:1px solid #ffffff45}
+#life button[aria-pressed]:after{content:'';position:absolute;left:9px;width:11px;height:11px;border-radius:50%;background:#cbc4b6;transition:transform .16s}
+#life button[aria-pressed=true]:before{background:#ad792e85;border-color:#ffcf73af}
+#life button[aria-pressed=true]:after{background:#ffdc96;transform:translateX(14px);box-shadow:0 0 7px #ffd58566}
+#life span{display:flex;align-items:center;gap:9px;font-size:13px;letter-spacing:.06em}
+#life span svg{color:#e9c587;width:19px;height:19px}
+@media(max-height:500px) and (min-width:571px){#life{left:calc(100% + 10px);bottom:0;max-height:90vh}}
 #help{display:none;position:absolute;bottom:9%;left:2.6%;padding:16px 19px;line-height:2;font-size:13px;border-radius:15px}
 #pins button{position:absolute;background:none;display:block;text-shadow:0 1px 4px #130d08,0 0 12px #000;font-size:clamp(14px,1.15vw,22px);white-space:nowrap;line-height:1.75;border-radius:0;border:0;border-bottom:1px solid #fff4d5cc;transform:translate(32px,calc(-100% - 32px));padding:0 4px}
 #pins .reverse{transform:translate(calc(-100% - 32px),calc(-100% - 32px))}
@@ -46,24 +80,160 @@ nav .active:before{content:'';position:absolute;bottom:6px;width:36px;height:2px
 #pins button{background:linear-gradient(0deg,#1d19144d,transparent);text-shadow:0 1px 3px #130d08,0 0 7px #130d08,0 0 20px #000}
 #status{position:absolute;top:50%;width:100%;text-align:center;background:#201d19b3;padding:14px}
 [hidden]{display:none!important}
+@media(max-width:1060px){#attribution{bottom:calc(5% + 54px);gap:10px}#help{bottom:calc(5% + 96px)}}
 @media(max-width:850px),(max-height:540px){
-#attribution{bottom:12%;font-size:10px}#help{bottom:19%}#about{font-size:11px}
+#attribution{bottom:max(10%,64px);font-size:12px;gap:12px}#help{bottom:max(18%,105px)}
 nav button{font-size:13px;padding:0 11px;height:44px}nav{padding:0 4px}
 aside{left:10px;gap:3px;padding:5px}aside button{font-size:12px;flex-direction:column;gap:3px;padding:6px}
 #zoom{bottom:15%;gap:6px}#zoom button{width:35px;height:35px}
 #top{gap:6px}#light button{width:36px;height:30px}h1{font-size:19px}header div{font-size:13px}
-#snow{height:36px;padding:0 9px;gap:4px;font-size:12px}
+#seasons button{height:30px;padding:0 8px;gap:4px;font-size:12px}
+#seasons svg{height:16px;width:16px}
 #pins button{font-size:12px}
 }
-@media(max-height:500px){aside{top:30%}aside button{flex-direction:row}#attribution{display:none}}
-@media(max-width:370px){#snow{position:absolute;top:44px;right:0}}
+@media(max-width:745px){#seasons{position:absolute;left:auto;transform:none;right:0;top:46px}#seasons button{padding:0 7px}}
+@media(max-width:480px){
+ #seasons span{display:none}#seasons button{padding:0 6px}#seasons #cycle{width:30px}
+ header div{font-size:12px;letter-spacing:.16em}
+}
+@media(max-width:355px){h1{font-size:16px;letter-spacing:.17em}#seasons{top:62px}#attribution{gap:8px;font-size:11px}}
+@media(max-height:500px){
+ aside{top:27%}aside button{flex-direction:row}#attribution{bottom:4%;gap:8px}
+ #about,#showStill{display:none}#zoom{bottom:5%}
+}
+@media(max-height:500px) and (max-width:620px){#attribution{bottom:56px}aside{top:22%}}
+#dock{position:absolute;left:50%;bottom:2.1%;transform:translateX(-50%);width:clamp(602px,48vw,790px);border-radius:23px;padding:0 21px}
+#dock nav{position:static;transform:none;justify-content:center;padding:0;background:none}
+#dock nav button{height:42px;font-size:14px;padding:0 2vw}
+#dock nav .active:before{bottom:2px}
+#timeline{pointer-events:auto;display:flex;align-items:center;gap:13px;height:76px;border-top:1px solid #ffdfab25;margin-top:6px;--rise:25%;--set:75%}
+#timeFace{min-width:90px;display:grid;grid-template-columns:auto auto;align-items:center;gap:2px 6px;white-space:nowrap}
+#timeNow{grid-column:1/-1;letter-spacing:.035em;color:#ffdfa0;font:26px/1.08 Georgia,serif;font-variant-numeric:tabular-nums}
+#dateLabel,#period{font-size:11px;color:#e0d7c5}#period{color:#ffdb96}
+#playTime{flex:none;border:1px solid #f4d18a9c;height:32px;width:32px;color:#ffe3a3;background:#ffdb830d}
+#playTime svg{width:17px;height:17px;stroke:none;fill:currentColor}
+#playTime .pause,#playTime.active .play{display:none}#playTime.active .pause{display:block}
+#playTime:hover,#speed:hover,#playTime.active{background:#ffcf6826;color:#ffe7b0}
+#speed{font-size:13px;width:42px;height:29px;border-color:#edcd9252;color:#ffe2a7;font-variant-numeric:tabular-nums}
+#dial{position:relative;flex:1;min-width:0;height:69px;--handle:14px;margin:0 4px}
+#dial .events{position:absolute;top:0;left:calc(var(--handle) / 2);right:calc(var(--handle) / 2);height:26px}
+#dial button{position:absolute;white-space:nowrap;transform:translateX(-50%);font-size:12px;gap:4px;height:25px;padding:1px 6px}
+#rise{left:var(--rise);color:#ffe4b4}#set{left:var(--set);color:#ffb788}
+#dial button:after{content:'';position:absolute;bottom:-8px;width:1px;height:7px;background:currentColor}
+#dial button.active{background:#ffca6620;color:#ffdf8d}
+#dial svg{height:16px;width:16px}
+#riseAt,#setAt{font-variant-numeric:tabular-nums}
+#hours{appearance:none;-webkit-appearance:none;display:block;position:absolute;left:0;top:26px;width:100%;height:23px;cursor:pointer;margin:0;border:0;touch-action:none;pointer-events:auto;background:transparent;--rail:linear-gradient(90deg,#556aab 0%,#9e88af calc(var(--rise) - 5%),#ffae80 var(--rise),#ffe997 50%,#ff995a var(--set),#966399 calc(var(--set) + 6%),#556aab 100%)}
+#hours:focus-visible{outline:1px solid #ffe0a9;outline-offset:1px;border-radius:7px}
+#hours::-webkit-slider-runnable-track{border-radius:7px;background:var(--rail);height:5px}
+#hours::-moz-range-track{border-radius:7px;background:var(--rail);height:5px}
+#hours::-webkit-slider-thumb{appearance:none;width:var(--handle);height:var(--handle);border:2px solid #fff8da;background:#f1b452;border-radius:50%;margin-top:-4.5px;box-shadow:0 0 0 2px #4e341f9e,0 0 10px #ffcc67}
+#hours::-moz-range-thumb{width:11px;height:11px;border:2px solid ivory;background:#f1b452;border-radius:50%}
+#ticks{display:flex;position:absolute;left:0;right:0;top:48px;justify-content:space-between;pointer-events:none;font:11px/16px Arial;color:#ecdfccc7}
+#ticks span{width:14px;text-align:center}
+#ticks span:before{content:'';display:block;width:1px;height:3px;background:#ffe9ba77;margin:0 auto}
+@media(max-width:1220px){#attribution{bottom:calc(2.1% + 128px)}#help{bottom:calc(2.1% + 165px)}}
+@media(max-width:850px),(max-height:565px){
+ #dock{width:min(572px,calc(100% - 24px));padding:0 14px;border-radius:18px}
+ #dock nav button{font-size:13px;height:35px;padding:0 14px}
+ #timeline{margin-top:4px;height:69px;gap:9px}#timeNow{font-size:23px}#timeFace{min-width:77px}
+ #attribution{bottom:calc(2.1% + 114px)}#help{bottom:calc(2.1% + 150px)}
+ #zoom{bottom:calc(2.1% + 116px)}
+}
+@media(max-width:570px){
+ #dock{padding:0 9px;width:calc(100% - 16px)}#dock nav button{flex:1;padding:0 2px;font-size:12px}
+ #timeline{gap:5px}#playTime{width:27px;height:27px}
+ #dial button{font-size:11px;gap:2px;padding:0 2px}#dial button svg{width:13px}
+ #dial button b{display:none}#dial{margin:0}
+ #ticks span:nth-child(even){display:none}
+ #timeFace{min-width:53px;display:flex;flex-direction:column;gap:1px}
+ #dateLabel{display:none}#timeNow{font-size:18px}#speed{width:32px;font-size:11px;height:26px}
+ #seasons{top:49px}
+}
+@media(max-height:500px) and (min-width:571px){
+ #dock{width:min(550px,calc(100% - 142px))}
+ #zoom{bottom:6%}#attribution{left:2%;bottom:4%;flex-direction:column;gap:0}
+ #timeFace{min-width:72px}#dock nav button{height:31px}#timeline{height:67px}
+}
+#compass{position:absolute;top:calc(3.1% + 50px);right:2.55%;display:flex;align-items:center;gap:9px;font-size:12px;line-height:1.6;text-shadow:0 1px 4px #000,0 1px 9px #171211;font-variant-numeric:tabular-nums;color:#fff9ea}
+#compass svg{width:34px;height:34px;filter:drop-shadow(0 1px 2px #0008)}
+#needle{transform-origin:50% 50%}
+#sunBearing{display:block;color:#ffe5ac}
+@media(max-width:745px){#compass{top:calc(3.1% + 90px);font-size:11px;gap:5px}#compass svg{width:28px;height:28px}}
+@media(max-width:355px){#compass{top:calc(3.1% + 102px)}}
+@media(max-height:500px){#compass{display:none}}
+#musicBar{display:flex;align-items:center;padding:2px;pointer-events:auto}
+#musicToggle{height:33px;gap:7px;padding:0 10px;font-size:13px;white-space:nowrap}
+#musicToggle svg{width:18px;height:18px}
+#musicToggle[aria-pressed=true]{background:#edc47d20;color:#ffdd99}
+#musicOpen{width:31px;height:31px}
+#musicOpen:before{content:'';position:absolute;left:0;height:14px;border-left:1px solid #f1d2984a}
+#musicOpen svg{width:16px;height:16px}
+#musicOpen[aria-expanded=true] svg{transform:rotate(180deg)}
+#musicPanel{pointer-events:auto;position:absolute;z-index:4;top:calc(3.1% + 50px);right:2.4%;width:min(318px,94vw);max-height:calc(94vh - 51px);overflow:auto;overscroll-behavior:contain;padding:13px 15px 14px;border-radius:20px;background:linear-gradient(142deg,#30271ef7,#161817ed);font-size:13px}
+#musicHead,#musicTransport,#musicGain{display:flex;align-items:center}
+#musicHead{justify-content:space-between;margin-bottom:10px}
+#musicHead strong{font-size:15px;letter-spacing:.13em;font-weight:500}
+#musicFollow{height:29px;font-size:12px;color:#d7caba;gap:7px;padding:0 7px}
+#musicFollow:before{content:'';height:13px;width:24px;border-radius:20px;background:#fff2;border:1px solid #fff3}
+#musicFollow:after{content:'';position:absolute;left:11px;top:9px;background:#ccbfb0;width:9px;height:9px;border-radius:50%}
+#musicFollow[aria-pressed=true]{color:#ffdd99}
+#musicFollow[aria-pressed=true]:before{border-color:#edb96099;background:#a7753299}
+#musicFollow[aria-pressed=true]:after{background:#ffdc96;transform:translateX(11px);box-shadow:0 0 5px #ffdf8d88}
+#musicList{display:grid;gap:3px}
+#musicList button{width:100%;height:46px;justify-content:flex-start;gap:11px;padding:0 12px 0 7px;border-radius:11px;text-align:left}
+#musicList button[aria-pressed=true]{background:linear-gradient(105deg,rgba(var(--tone),.16),rgba(var(--tone),.035));border-color:rgba(var(--tone),.37)}
+#musicList .art{width:32px;height:32px;border-radius:9px;background:rgba(var(--tone),.13);color:rgb(var(--tone));display:grid;place-items:center}
+#musicList .art svg{width:20px;height:20px}
+#musicList small{font-size:11px;color:#cdbfae;letter-spacing:.04em}
+#musicList b{font-size:14px;letter-spacing:.1em;font-weight:400;display:block;margin-bottom:1px}
+#musicList i{display:none;margin-left:auto;gap:3px;height:16px;align-items:center;color:rgb(var(--tone))}
+#musicList [aria-pressed=true] i{display:flex}
+#musicList i span{width:2px;height:4px;background:currentColor;border-radius:2px}
+#musicPanel.sounding i span{height:13px;animation:equalizer .66s ease-in-out alternate infinite}
+#musicPanel.sounding i span:nth-child(2){animation-delay:-.55s}
+#musicPanel.sounding i span:nth-child(3){animation-delay:-.26s}
+#musicPanel.sounding i span:nth-child(4){animation-delay:-.86s}
+@keyframes equalizer{from{transform:scaleY(.26)}to{transform:scaleY(1.16)}}
+@media(prefers-reduced-motion:reduce){#musicPanel.sounding i span{animation:none}}
+#musicTransport{gap:4px;padding-top:12px;margin-top:10px;border-top:1px solid #ffe0a630}
+#musicTransport button{width:34px;height:34px;flex:none}
+#musicTransport svg{height:16px;width:16px;stroke:none;fill:currentColor}
+#musicTransport #musicPlay{height:38px;width:38px;background:#f5d295;color:#362613}
+#musicPlay[aria-pressed=true] .play,#musicPlay[aria-pressed=false] .pause{display:none}
+#musicGain{margin-left:auto;gap:7px;color:#ebd2a4}
+#musicGain svg{stroke:currentColor;fill:none;width:18px;height:18px}
+#volume{width:clamp(65px,21vw,94px);height:26px;margin:0;accent-color:#f4d190;cursor:pointer;touch-action:none}
+#musicStatus{display:block;font-size:12px;text-align:center;color:#ffd2af;margin:9px 0 0}
+#musicStatus:empty{display:none}
+@media(max-width:1080px){
+ #top{gap:6px}#musicToggle{width:34px;padding:0}#musicTitle{display:none}
+ #musicOpen{width:27px}#light button{width:36px}
+}
+@media(max-width:850px){#musicToggle,#musicOpen{height:30px}}
+@media(max-width:745px){#musicPanel{top:calc(3.1% + 90px);max-height:calc(94vh - 94px)}}
+@media(max-width:355px){#musicPanel{top:calc(3.1% + 101px);max-height:calc(94vh - 106px)}#top{gap:3px}#full{width:28px}#light button{width:31px}}
+@media(max-width:1000px){
+ header .brand{height:41px}header{column-gap:9px}
+ h1{font-size:19px;letter-spacing:.18em}
+ header div{font-size:13px;margin-top:6px;letter-spacing:.18em}
+}
+@media(max-width:480px){
+ header{column-gap:6px}header .brand{height:34px}
+ h1{font-size:16px;letter-spacing:.14em}header div{font-size:11px;letter-spacing:.1em;margin:4px 0 0 1px}
+ header:after{display:none}
+}
+@media(max-width:379px){
+ header .brand{height:30px}h1{font-size:14px;letter-spacing:.095em}header div{font-size:10px}
+}
 #model,#ui{visibility:hidden}
 body.live #model,body.live #ui{visibility:visible}
 body.live #gallery{display:none}
 body:not(.live) #ui *{pointer-events:none}
 #gallery{position:fixed;inset:0;z-index:2;background:#1e1a17;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#faecd6;overflow:auto}
 #gallery figure{margin:0;flex:1 1 0;min-height:0;width:100%;position:relative;background:#161412}
-#gallery img{display:none;object-fit:contain;width:100%;height:100%;position:absolute;inset:0}
+#gallery figure img{display:none;object-fit:contain;width:100%;height:100%;position:absolute;inset:0}
+#gallery .brand{height:34px;flex:none}
 #gallery input{position:absolute;opacity:0;pointer-events:none}
 #gallery .choices,#gallery .caption{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;padding:10px 12px}
 #gallery label,#gallery button{font-size:14px;cursor:pointer;padding:7px 14px;border-radius:24px;background:#ffffff08;border:1px solid #e0bf8144;white-space:nowrap}
@@ -71,7 +241,11 @@ body:not(.live) #ui *{pointer-events:none}
 #gallery .caption{font-size:13px;color:#e0cfb7;text-align:center;gap:12px;padding:6px 14px}
 #gallery .caption a{color:#ffdb91}
 #gallery .caption button{color:#ffda8c}
-#gallery .choices{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+#gallery .choices{padding-bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,auto);text-align:center}
+#gallery .choices label{font-size:13px;padding:6px 10px}
+@media(min-width:680px){#gallery .choices{grid-template-columns:repeat(8,auto)}#gallery .choices label:nth-child(n+17){grid-column:span 2}}
+@media(min-width:1410px){#gallery .choices{grid-template-columns:repeat(20,auto)}#gallery .choices label:nth-child(n+17){grid-column:span 1}#gallery .choices label:nth-child(4n+1){margin-left:9px}}
+@media(max-width:380px){#gallery .choices label{padding:5px;font-size:11px}}
 @media(max-width:620px),(max-height:500px){#gallery label,#gallery button{font-size:12px;padding:5px 9px}#gallery .caption{font-size:12px}#gallery .choices{gap:4px;padding:6px}}
 /*GALLERY_RULES*/
 </style></head>
@@ -79,13 +253,81 @@ body:not(.live) #ui *{pointer-events:none}
 <!--GALLERY-->
 <canvas id="model" aria-label="上海大宁湖三维沙盘"></canvas>
 <div id="ui">
-<header><h1>SHANGHAI</h1><div>上海 · 大宁沙盘</div></header>
+<header><!--BRAND--><h1>SHANGHAI</h1><div>上海 · 大宁沙盘</div></header>
+<div id="compass">
+ <svg viewBox="0 0 40 40" aria-hidden="true">
+  <circle cx="20" cy="20" r="19" stroke="#fff1cb99" fill="#1815129c" stroke-width="1"/>
+  <g id="needle" stroke="none"><path fill="#ffcd78" d="M20 10L25 24L20 21L15 24Z"/><path fill="#fff7dc" d="M20 22L24 25L20 34L16 25Z"/><path stroke="#ffdd9a" stroke-width="1.15" d="M18 9V4L22 9V4"/></g>
+ </svg>
+ <div><span id="viewBearing"></span><span id="sunBearing"></span></div>
+</div>
 <div id="pins"></div>
-<div id="top"><button id="snow" class="glass" aria-pressed="false" title="雪后" data-icon="snow">雪后</button><div class="glass" id="light"><button id="day" class="active" title="暖光日景" data-icon="sun"></button><button id="night" title="夜景" data-icon="moon"></button></div><button id="full" title="全屏" data-icon="expand"></button></div>
+<div id="top">
+ <div id="seasons" class="glass" role="group" aria-label="四季">
+  <button id="spring" title="春樱" aria-keyshortcuts="1" data-icon="blossom"><b>春<span>樱</span></b></button>
+  <button id="summer" title="夏荷" aria-keyshortcuts="2" data-icon="lotus"><b>夏<span>荷</span></b></button>
+  <button id="autumn" title="秋枫" aria-keyshortcuts="3" data-icon="maple"><b>秋<span>枫</span></b></button>
+  <button id="winter" title="冬雪" aria-keyshortcuts="4" data-icon="snow"><b>冬<span>雪</span></b></button>
+  <button id="cycle" title="四季轮播 · 每 8 秒换季" aria-label="四季轮播" aria-pressed="false">
+   <svg viewBox="0 0 26 26" aria-hidden="true">
+    <circle class="ring" cx="13" cy="13" r="11"/>
+    <circle class="progress" pathLength="100" cx="13" cy="13" r="11"/>
+    <path class="play" fill="currentColor" stroke="none" d="M10 8L18 13L10 18Z"/>
+    <path class="pause" stroke-width="2.5" d="M11 9V17M15 9V17"/>
+   </svg>
+  </button>
+ </div>
+ <div id="musicBar" class="glass" role="group" aria-label="背景音乐">
+  <button id="musicToggle" aria-keyshortcuts="M" aria-pressed="false" data-icon="music"><span id="musicTitle">音乐</span></button>
+  <button id="musicOpen" title="四季曲单与音量" aria-controls="musicPanel" aria-expanded="false" data-icon="chevron"></button>
+ </div>
+ <div class="glass" id="light" role="group" aria-label="光照"><button id="day" class="active" aria-pressed="true" title="日景" data-icon="sun"></button><button id="night" aria-pressed="false" title="夜景" data-icon="moon"></button></div>
+ <button id="full" title="全屏" data-icon="expand"></button>
+</div>
 <aside class="glass"><button class="active" data-icon="layers">总览</button><button data-icon="pin">地标</button><button data-icon="route">交通</button><button data-icon="eye">净景</button></aside>
-<nav class="glass"><button class="active">大宁全景</button><button>大宁湖</button><button>上海马戏城</button><button>久光中心</button></nav>
+<div id="dock" class="glass">
+ <nav><button class="active">大宁全景</button><button>大宁湖</button><button>上海马戏城</button><button>久光中心</button></nav>
+ <div id="timeline" role="group" aria-label="24 小时时间轴">
+  <button id="playTime" aria-label="播放一天" title="播放一天" aria-pressed="false">
+   <svg viewBox="0 0 20 20" aria-hidden="true"><path class="play" d="M5 2L18 10L5 18Z"/><path class="pause" d="M4 3H8V17H4ZM12 3H16V17H12Z"/></svg>
+  </button>
+  <div id="timeFace"><time id="timeNow">12:00</time><span id="dateLabel"></span><span id="period"></span></div>
+  <div id="dial">
+   <div class="events">
+    <button id="rise" title="跳至日出" aria-label="跳至日出"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18H22M5 21H19M6 18A6 6 0 0 1 18 18M12 9V2M8.5 5.5L12 2L15.5 5.5M3 10L5 12M21 10L19 12"/></svg><b>日出</b><span id="riseAt"></span></button>
+    <button id="set" title="跳至日落" aria-label="跳至日落"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18H22M5 21H19M6 18A6 6 0 0 1 18 18M12 9V2M8.5 5.5L12 9L15.5 5.5M3 10L5 12M21 10L19 12"/></svg><b>日落</b><span id="setAt"></span></button>
+   </div>
+   <input id="hours" type="range" min="0" max="1440" step="1" value="720" aria-label="上海模拟时间">
+   <div id="ticks" aria-hidden="true"><span>00</span><span>03</span><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>
+  </div>
+  <button id="speed" title="切换速度 · 60 秒一天" aria-label="切换时间播放速度">1×</button>
+ </div>
+</div>
 <div id="zoom"><button id="plus" class="glass" title="放大" data-icon="plus"></button><button id="minus" class="glass" title="缩小" data-icon="minus"></button><button id="reset" class="glass" title="恢复初始视角" data-icon="home"></button></div>
-<div id="attribution"><button id="about" data-icon="info">操作说明</button>　<button id="waves" aria-pressed="false" title="动态水波" data-icon="waves">水波</button>　<button id="showStill">轻量预览</button></div>
-<div id="help" class="glass">左键旋转 · 右键平移 · 滚轮缩放<br>单指旋转 · 双指缩放和平移<br>双击复位 · H 键隐藏界面<br>地标间距及街区经过艺术化处理</div>
+<div id="attribution">
+ <button id="about" data-icon="info">操作说明</button>
+ <button id="drift" aria-pressed="false" data-icon="wind"><span id="effectName">花雨</span></button>
+ <button id="motion" data-icon="pulse" aria-controls="life" aria-expanded="false">城市动态</button>
+ <div id="life" class="glass" role="group" aria-label="城市动态" hidden>
+  <div><strong>城市动态</strong><button id="master">全部暂停</button></div>
+  <div><span data-icon="car">路口车流</span><button data-view="10" aria-label="近看信号灯与车流">近看</button><button id="traffic" aria-label="路口车流与信号灯" aria-pressed="false"></button></div>
+  <div><span data-icon="walk">漫步行人</span><button data-view="13" aria-label="近看桥上行人">近看</button><button id="walkers" aria-label="漫步行人" aria-pressed="false"></button></div>
+  <div><span data-icon="waves">湖面水鸟</span><button data-view="11" aria-label="近看水鸟和波纹">近看</button><button id="waves" aria-label="湖面水鸟和波纹" aria-pressed="false"></button></div>
+   <div><span data-icon="gull"><span id="birdCaption">湖上飞鸟</span></span><button id="birdView" data-view="12" aria-label="近看飞鸟">近看</button><button id="birds" aria-label="湖上飞鸟" aria-pressed="false"></button></div>
+ </div>
+ <button id="showStill">轻量预览</button>
+</div>
+<div id="help" class="glass">点日出或日落，镜头转向太阳<br>拖动时间轴保留当前视角<br>底部 ▶ 播放一天 · 1× 为 60 秒<br>四季采用上海代表日的估算时刻<br>数字键 1–4 换季 · 顶部 ▶ 轮播四季<br>左键旋转 · 右键平移 · 滚轮缩放<br>单指旋转 · 双指缩放和平移<br>双击复位 · H 键隐藏界面<br>地标间距及街区经过艺术化处理</div>
+<section id="musicPanel" class="glass" hidden aria-label="四季音乐">
+ <div id="musicHead"><strong>四季音乐</strong><button id="musicFollow" aria-pressed="true">随季节切换</button></div>
+ <div id="musicList" role="group" aria-label="曲目"></div>
+ <div id="musicTransport">
+  <button id="musicPrev" title="上一首" aria-label="上一首"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3H6V17H3ZM17 3L6 10L17 17Z"/></svg></button>
+  <button id="musicPlay" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="play" d="M5 2L18 10L5 18Z"/><path class="pause" d="M4 3H8V17H4ZM12 3H16V17H12Z"/></svg></button>
+  <button id="musicNext" title="下一首" aria-label="下一首"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M14 3H17V17H14ZM3 3L14 10L3 17Z"/></svg></button>
+  <label id="musicGain" data-icon="speaker"><input id="volume" type="range" min="0" max="100" value="45" aria-label="音乐音量"></label>
+ </div>
+ <output id="musicStatus" role="status"></output>
+</section>
 <div id="status">正在布置大宁湖畔…</div>
 </div><!--scripts--></body></html>
