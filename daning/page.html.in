@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>大宁四季 · 音乐城市沙盘</title>
+<title>大宁四季 · 音乐城市沙盘 V0.8.5</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;font:14px "Microsoft YaHei UI","PingFang SC",sans-serif;color:#fff3db;overflow:hidden;user-select:none;background:#241f1d}
@@ -271,6 +271,9 @@ body:not(.live) #ui *{pointer-events:none}
 #fireworks[aria-pressed=true] svg{filter:drop-shadow(0 0 4px #ffbd64)}
 @media(max-width:850px),(max-height:540px){#zoom #fireworks{height:51px;font-size:10px}#fireworks svg{height:20px;width:20px}}
 @media(max-height:420px){#zoom #fireworks{height:35px;margin-bottom:0}#fireworks span{display:none}}
+#fireworks{touch-action:none;-webkit-tap-highlight-color:transparent}
+#fireworks *{pointer-events:none}
+#zoom #fireworks:active{background:#714d2d}
 </style></head>
 <body>
 <!--GALLERY-->

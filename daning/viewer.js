@@ -186,7 +186,8 @@ function endShow(){
  }else schedule()
  beforeShow=null
 }
-$('fireworks').onclick=()=>{
+const showButton=$('fireworks')
+function toggleFireworks(){
  if(fireworks.active)return endShow()
  beforeShow={key:index,view:(tween?tween.to:state).slice(),layer:mode}
  if(minutes>=solar.rise&&minutes<=solar.set)jumpTo(1260)
@@ -194,6 +195,29 @@ $('fireworks').onclick=()=>{
  mode=0;roads.visible=false;$('legend').hidden=true;tools.forEach((b,i)=>mark(b,i===0))
  fireworks.start()
  go(26)
+}
+// Chrome may deliver the release without a click. Handle touch directly,
+// ignoring its compatibility click until the next pointer press. Keyboard
+// and assistive-technology clicks (detail 0) always work.
+let showTouch=null,handledTouch=false
+showButton.onpointerdown=e=>{
+ handledTouch=false
+ showTouch=e.pointerType==='touch'&&e.isPrimary?e:null
+ if(showTouch)showButton.setPointerCapture(e.pointerId)
+}
+showButton.onpointercancel=()=>{showTouch=null}
+showButton.onpointerup=e=>{
+ if(e.pointerType!=='touch')return
+ handledTouch=true
+ const start=showTouch
+ showTouch=null
+ if(!start||start.pointerId!==e.pointerId)return
+ if(Math.hypot(e.clientX-start.clientX,e.clientY-start.clientY)>24)return
+ const r=showButton.getBoundingClientRect()
+ if(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom)toggleFireworks()
+}
+showButton.onclick=e=>{
+ if(!handledTouch||!e.detail)toggleFireworks()
 }
 function changeLayers(){
  const bakeWater=flowing&&!enabled.has('waves')

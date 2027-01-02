@@ -250,11 +250,13 @@ const fireworks=(()=>{
   if(!layer.children.length)addReflections()
   active=true;clock.value=0
   mark(button,true);button.title='停止烟花'
+  button.querySelector('span').textContent='停止'
   button.setAttribute('aria-label',button.title)
  }
  function stop(){
   active=false;clock.value=0
   mark(button,false);button.title='大宁湖烟花 · 切到夜景并播放'
+  button.querySelector('span').textContent='烟花'
   button.setAttribute('aria-label',button.title)
  }
  return {start,stop,draw,get active(){return active},get time(){return clock.value},
