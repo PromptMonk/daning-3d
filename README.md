@@ -1,4 +1,4 @@
-# 上海大宁 · 四季 3D 城市沙盘 V0.8.3
+# 上海大宁 · 四季 3D 城市沙盘 V0.8.4
 
 本版以大宁公园东部湖区、上海马戏城和上海久光中心为核心。按公开地图定位街道、湖岸、沙滩、堤桥、商业地块和部分住宅，保留微缩沙盘的光影与四季。画面向西延伸至万荣路地道以西的部分湿地，未覆盖公园西部全境。
 
@@ -9,6 +9,16 @@
 下载项目并解压后，用 Edge 或 Chrome 打开根目录下的 [Daning.html](Daning.html)。该文件也可单独复制到其他电脑，无需联网或安装开发工具。
 
 如果浏览器无法启动 WebGL，网页会保留静态预览。也可以直接打开 [Daning-lite.html](Daning-lite.html)，查看每季的日出、正午、日落、夜景，另有区域俯瞰、地标、住宅、商业街和高架日夜近景。轻量版共 24 张静态图，不支持连续调时、自由旋转或动效。
+
+## 大宁湖烟花
+
+打开交互版，点击右侧放大键上方的「烟花」。镜头会转向大宁湖。白天开启会跳到晚上 9 点，夜间开启会保留当前时间。四季都可以看，按 H 可隐藏界面。
+
+一轮 26 秒，共 17 发礼花弹。金色尾迹升空后，彩色花球、双层菊花和金柳依次绽放，湖面随之泛起彩光。[观看前 12 秒动图](daning/fireworks.webp) · [手机画面](daning/fireworks-mobile.jpg)
+
+![大宁湖上空的三发礼花弹](daning/fireworks-ui.jpg)
+
+再点一次「烟花」即可停止并回到之前的视角。如果观赏时转动过镜头，会保留手动选择的视角。时间回到白天时，烟花自动停止。烟花为沙盘特效。
 
 ## 认识大宁
 
@@ -172,6 +182,8 @@ node daning/check-traffic.cjs
 运行 `node daning/render-winter.cjs --details` 可单独检查建筑和高架近景。运行 `node daning/render-winter.cjs --junctions` 可检查丁字路口、车流和慢跑近景。
 
 运行 `node daning/render-winter.cjs --meadow` 可检查小朋友的活动范围、出现时间和换季动作，并生成四季草地对比图和动图。
+
+运行 `node daning/render-winter.cjs --fireworks` 可检查礼花弹的昼夜切换、换季、循环和镜头复位，并输出[升空](daning/fireworks-lift.jpg)、[金菊](daning/fireworks-gold.jpg)、[双色](daning/fireworks-pair.jpg)、[金柳](daning/fireworks-willow.jpg)、[三连发](daning/fireworks-trio.jpg)和[压轴](daning/fireworks-finale.jpg)画面。追加 `--reel` 可重新生成烟花动图。
 
 如需更新全部预览图，可在安装 Microsoft Edge 的开发环境中运行 `node daning/render-winter.cjs`，然后重新构建。该脚本会渲染 24 张预览图、界面截图、四季和昼夜对比图，并验证步道与岸线、路网、鸟巢位置、指南针、四季晨昏、飞鸟归巢、游客数量、午夜连续性、动效和复位。运行 `node daning/render-winter.cjs --check-build` 可离线检查打包后的交互版在普通模式和兼容模式下的表现，以及禁用脚本时的轻量图库。
 

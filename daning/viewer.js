@@ -1,4 +1,5 @@
 const icons={
+ fireworks:'M12 2V6 M12 10V10.2 M8 3L9 5 M4 5L8.5 8 M2 10L6.5 10 M3 15Q6 12 9 12 M6 19Q7 15 10 14 M16 3L15 5 M20 5L15.5 8 M22 10H17.5 M21 15Q18 12 15 12 M18 19Q17 15 14 14 M12 14V22 M2 7H2.1 M22 7H22.1 M8 21H8.1 M16 21H16.1',
  run:'M16.5 5.1A1.9 1.9 0 1 1 16.5 1.3A1.9 1.9 0 0 1 16.5 5.1 M5 10L8 6.8L13 7.4L16 11H21 M13 7.4L10 13L15 16L14 22 M10 13L7 18H2',
  music:'M9 17V6L21 3V14M9 10L21 7M9 17A3.5 2.8 0 1 1 2 17A3.5 2.8 0 1 1 9 17M21 14A3.5 2.8 0 1 1 14 14A3.5 2.8 0 1 1 21 14',
  chevron:'M5 9L12 16L19 9',
@@ -52,7 +53,9 @@ const presets=[
  [30.4,1.86,-39.7,.08,.434,17.6],
  [5,1,43.57,.27,1.1,88],
  [-19,4.23,-50.1,2.22,.74,25],
- [16.5,3.38,-9.9,1.77,.55,20.5]
+ [16.5,3.38,-9.9,1.77,.55,20.5],
+ null, // 25 follows the current runner
+ [-4.4,9.95,7,-.105,.021,74]
 ]
 let state=presets[0].slice(),tween,queued=false,settle,mode=0,index=0
 const nav=[...document.querySelectorAll('nav button')],tools=[...document.querySelectorAll('aside button')]
@@ -117,6 +120,7 @@ function updateLabels(){
   const trafficPin=[6,7,15,16,17,22,23].includes(key)
   let show=mode===0?key<=3:mode===1?!trafficPin:mode===2?trafficPin:false
   if(index>0&&index<=5&&mode===0)show=key===index
+  if(index===26)show=false
   if(state[5]<55&&(mode===2||[21,24].includes(index)))show=false
   if(q.z>1||q.z<-1||x<30||x>innerWidth-30||y<79||y>innerHeight-95)show=false
   const compact=innerWidth<=680
@@ -171,6 +175,26 @@ function syncLayers(){
  flowing=enabled.has('waves')
 }
 syncLayers()
+let beforeShow
+function endShow(){
+ fireworks.stop()
+ if(index===26&&beforeShow){
+  const {key,view,layer}=beforeShow
+  mode=layer;roads.visible=mode===2;$('legend').hidden=mode!==2
+  tools.forEach((b,i)=>mark(b,i===mode))
+  go(key,view.slice())
+ }else schedule()
+ beforeShow=null
+}
+$('fireworks').onclick=()=>{
+ if(fireworks.active)return endShow()
+ beforeShow={key:index,view:(tween?tween.to:state).slice(),layer:mode}
+ if(minutes>=solar.rise&&minutes<=solar.set)jumpTo(1260)
+ showLayers(false);$('help').style.display='none'
+ mode=0;roads.visible=false;$('legend').hidden=true;tools.forEach((b,i)=>mark(b,i===0))
+ fireworks.start()
+ go(26)
+}
 function changeLayers(){
  const bakeWater=flowing&&!enabled.has('waves')
  syncLayers()
@@ -224,6 +248,7 @@ function advanceEffects(time){
   cityMotion.update()
  }
  if(drifting)elapsed.value+=dt
+ if(fireworks.active&&!(index===26&&tween))fireworks.advance(dt)
 }
 function movingLayer(id){
  if(id==='birds')return !cityMotion.roosting
@@ -231,14 +256,14 @@ function movingLayer(id){
  return true
 }
 function animate(){
- if(!(enabled.size||drifting)||document.hidden||!boot.running()||!document.body.classList.contains('live'))return
- if(!drifting&&!layers.some(id=>enabled.has(id)&&movingLayer(id)))return
+ if(document.hidden||!boot.running()||!document.body.classList.contains('live'))return
+ if(!drifting&&!fireworks.active&&!layers.some(id=>enabled.has(id)&&movingLayer(id)))return
  motionTimer=setTimeout(()=>{motionFrame=requestAnimationFrame(time=>{
   if(queued||dragging||tween||document.hidden||!boot.running()||!document.body.classList.contains('live'))return
   advanceEffects(time)
   drawWeather()
   animate()
- })},enabled.size?28:40)
+ })},fireworks.active?16:enabled.size?28:40)
 }
 function schedule(){
  clearTimeout(motionTimer);cancelAnimationFrame(motionFrame)
@@ -357,7 +382,7 @@ $('plus').onclick=()=>zoom(.8);$('minus').onclick=()=>zoom(1.25)
 const canvas=$('model'),points=new Map()
 function pan(dx,dy){
  let a=state[3],c=Math.cos(a),s=Math.sin(a),k=2*state[5]*Math.tan(camera.fov*PI/360)/innerHeight
- dy/=Math.sin(state[4])
+ dy/=Math.sin(Math.max(.116,state[4]))
  state[0]=clamp(state[0]-k*(dx*c+dy*s),-66,66)
  state[2]=clamp(state[2]-k*(dy*c-dx*s),-83,69)
 }
@@ -373,7 +398,7 @@ canvas.onpointermove=e=>{
   let other=[...points.values()].find(p=>p!==prev)
   zoom(Math.max(2,prev.distanceTo(other))/Math.max(2,cur.distanceTo(other)));pan(dx/2,dy/2)
  }else if(e.buttons!==1||e.shiftKey)pan(dx,dy)
- else{state[3]-=.0055*dx;state[4]=clamp(state[4]+dy*.004,.116,1.536)}
+ else{state[3]-=.0055*dx;state[4]=clamp(state[4]+dy*.004,fireworks.active?.018:Math.min(state[4],.116),1.536)}
  points.set(e.pointerId,cur);manual()
 }
 canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{points.delete(e.pointerId);if(!points.size&&dragging){dragging=false;schedule()}}

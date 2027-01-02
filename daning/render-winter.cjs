@@ -12,6 +12,13 @@ window.sceneTest.direction=()=>({sun:bearing(solarRay),lighting:bearing(sunDir.v
 window.sceneTest.motion=()=>({...cityMotion.clocks})
 window.sceneTest.detail=()=>({roads:roads.visible,trim:closeDetails.filter(m=>m.visible).length,index})
 window.sceneTest.population=()=>({...cityMotion.population})
+window.sceneTest.fireTime=()=>fireworks.time
+window.sceneTest.fireAt=(t,withMotion=false)=>{
+ clearTimeout(motionTimer);cancelAnimationFrame(motionFrame)
+ fireworks.advance(t-fireworks.time)
+ if(withMotion)sceneTest.sample(t)
+ else drawWeather()
+}
 window.sceneTest.lampCycle=()=>{
  const saved=minutes,{rise,set}=solar
  const levels=[0,rise-20,rise-10,rise,rise+10,720,set-10,set,set+10,set+20,1440]
@@ -212,8 +219,16 @@ async function comparison(browser,filename,cards){
      }
      console.log('Brand and controls clear at all tested widths from 320 to 1440 px.')
     }
+    await page.setViewportSize({width:1280,height:720})
+    await click('day');await click('fireworks')
+    assert.equal(await page.locator('#fireworks').getAttribute('aria-pressed'),'true')
+    assert.equal(await range.inputValue(),'1260')
+    await page.waitForTimeout(3300)
+    assert.ok(await page.locator('body.live #model').isVisible())
+    await click('day')
+    assert.equal(await page.locator('#fireworks').getAttribute('aria-pressed'),'false')
     await page.close()
-    console.log('All seasons, dawn/noon/dusk/night previews, midnight, speed, keys and resume passed. Safe mode:',safe)
+    console.log('All seasons, fireworks, dawn/noon/dusk/night previews, midnight, speed, keys and resume passed. Safe mode:',safe)
    }
    const lite=await browser.newPage({viewport:{width:390,height:844},offline:true,javaScriptEnabled:false})
    await lite.setContent(source('../Daning-lite.html'))
@@ -267,6 +282,46 @@ async function comparison(browser,filename,cards){
    console.log(name,bytes.length,timeLabels[name])
   }
   const click=id=>p.evaluate(id=>document.getElementById(id).click(),id)
+  if(process.argv.includes('--fireworks')){
+   await click('fireworks');await settle()
+   assert.equal((await p.evaluate(()=>sceneTest.clock())).minutes,1260)
+   const sample=t=>p.evaluate(t=>sceneTest.fireAt(t),t)
+   assert.equal(await p.locator('#fireworks').getAttribute('aria-pressed'),'true')
+   assert.equal((await p.evaluate(()=>sceneTest.detail())).index,26)
+   await p.waitForFunction(()=>sceneTest.fireTime()>.44)
+   const frame=()=>p.evaluate(()=>document.getElementById('model').toDataURL())
+   await sample(0);const dark=await frame()
+   await sample(2.29);assert.ok((await frame())!==dark,'No visible burst')
+   await sample(26);assert.ok((await frame())===dark,'Lingering fireworks')
+   for(const [t,name] of [[.88,'lift'],[2.29,'gold'],[4.69,'pair'],[7.89,'willow'],[10.83,'trio'],[22.68,'finale']]){
+    await sample(t)
+    await render('fireworks-'+name)
+    if(name==='trio')await p.screenshot({path:'fireworks-ui.jpg',quality:95})
+   }
+   await p.setViewportSize({width:390,height:844});await settle()
+   await sample(10.83)
+   await p.screenshot({path:'fireworks-mobile.jpg',quality:94})
+   await p.setViewportSize({width:1440,height:810});await settle()
+   await click('fireworks');await settle()
+   assert.equal((await p.evaluate(()=>sceneTest.detail())).index,0)
+   await p.evaluate(()=>sceneTest.jumpTo(1380))
+   await click('fireworks');await settle()
+   assert.equal((await p.evaluate(()=>sceneTest.clock())).minutes,1380)
+   for(const id of ['summer','autumn','winter','spring']){
+    await click(id);await settle()
+    await sample(10.83)
+    assert.equal(await p.locator('#fireworks').getAttribute('aria-pressed'),'true')
+   }
+   await click('day');await settle()
+   assert.equal(await p.locator('#fireworks').getAttribute('aria-pressed'),'false')
+   assert.equal((await p.evaluate(()=>sceneTest.detail())).index,0)
+   if(process.argv.includes('--reel')){
+    await click('fireworks');await settle()
+    await require('./motion-preview.cjs')(p,settle,'fireworks')
+   }
+   assert.deepEqual(errors,[])
+   return
+  }
   // Test-only camera positions. No markers or extra controls in the viewer.
   const lawnViews=[
     ['spring','放风筝',[-15.55,1.63,-12.65,1.36,.447,10.62],0],

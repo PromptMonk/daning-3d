@@ -22,11 +22,12 @@ function imageBytes(buffer){
 }
 module.exports=async function preview(page,settle,name='motion',grid){
  const express=name==='expressway',jogging=name==='jogging',single=name!=='motion'&&!grid
- const [width,height,frames,ms]=grid?[1024,576,156,50]:jogging?[768,432,104,44]:single?[768,432,express?94:214,66]:[1024,576,64,60]
+ const display=name==='fireworks'
+ const [width,height,frames,ms]=grid?[1024,576,156,50]:display?[768,432,240,50]:jogging?[768,432,104,44]:single?[768,432,express?94:214,66]:[1024,576,64,60]
  const size=Buffer.concat([bytes(width-1),bytes(height-1)])
  const parts=[Buffer.from('WEBP'),chunk('VP8X',bytes(2,4),size),chunk('ANIM',Buffer.alloc(6))]
  await page.setViewportSize({width:768,height:432})
- const scenes=grid|| (jogging?[['spring',25,720,'公园慢跑']]:express?[['spring',23,1260,'南北高架路']]:single?[['spring',10,720,'路口信号灯']]:[
+ const scenes=grid|| (display?[['spring',26,1260,'大宁湖烟花']]:jogging?[['spring',25,720,'公园慢跑']]:express?[['spring',23,1260,'南北高架路']]:single?[['spring',10,720,'路口信号灯']]:[
   ['autumn',10,1260,'路口车流'],
   ['spring',13,720,'漫步行人'],
   ['summer',11,960,'湖面水鸟'],
@@ -43,7 +44,8 @@ module.exports=async function preview(page,settle,name='motion',grid){
   const encoded=await page.evaluate(({i,width,height,frames,ms,label,single,cam})=>{
    const image=document.getElementById('model')
    if(single)return Array.from({length:frames},(_,n)=>{
-    if(cam===25)sceneTest.jogAt(n*ms/1000)
+    if(cam===26)sceneTest.fireAt(n*ms/1000,true)
+    else if(cam===25)sceneTest.jogAt(n*ms/1000)
     else sceneTest.trafficAt(n*ms/1000)
     return image.toDataURL('image/webp',.8).split(',')[1]
    })

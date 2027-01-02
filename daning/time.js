@@ -46,6 +46,7 @@ function setMinutes(m){
  minutes=clamp(Math.round(m),0,1440)
  const {noon,rise,set}=solar
  const height=Math.min(minutes-rise,set-minutes)
+ if(height>=0&&fireworks.active)endShow()
  cityMotion.setTime(minutes,solar)
  const running=cityMotion.population.running>0
  $('runnerCaption').textContent=running?'公园慢跑':'慢跑休息中'

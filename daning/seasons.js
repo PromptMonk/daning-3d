@@ -214,8 +214,14 @@ function prepareWeather(){
  weather.add(entry.particles)
 }
 function drawWeather(){
+ if(reduced){
+  renderer.render(screen,ortho)
+  if(fireworks.active)fireworks.draw(moving)
+  return
+ }
  renderer.render(backdrop,ortho)
  if(flowing)waveFrame()
+ if(fireworks.active)fireworks.draw(playing?moving:still)
  drawActors(particleMat.uniforms.sceneDepth.value)
  if(!drifting)return
  renderer.getDrawingBufferSize(weatherSize.value)

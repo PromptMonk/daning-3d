@@ -535,5 +535,6 @@ function display(dist,fast){
   renderer.setRenderTarget(null);drawWeather()
  }else{
   renderer.setRenderTarget(null);renderer.render(screen,ortho)
+  if(fireworks.active)fireworks.draw(buf)
  }
 }

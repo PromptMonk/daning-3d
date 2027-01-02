@@ -265,6 +265,12 @@ body:not(.live) #ui *{pointer-events:none}
  #ruler{top:calc(3.1% + 92px);right:auto;left:4%}
  #pins button{font-size:11px;background:#1d19148c}
 }
+#zoom #fireworks{height:62px;flex-direction:column;gap:3px;color:#ffdfa2;font-size:11px;letter-spacing:.07em;margin-bottom:4px}
+#fireworks svg{width:25px;height:25px;stroke-width:1.35}
+#zoom #fireworks[aria-pressed=true]{color:#fff1cc;border-color:#ffd489;background:linear-gradient(145deg,#965b32f5,#462737ec);box-shadow:inset 0 1px #ffefd75c,0 0 17px #ff995b56}
+#fireworks[aria-pressed=true] svg{filter:drop-shadow(0 0 4px #ffbd64)}
+@media(max-width:850px),(max-height:540px){#zoom #fireworks{height:51px;font-size:10px}#fireworks svg{height:20px;width:20px}}
+@media(max-height:420px){#zoom #fireworks{height:35px;margin-bottom:0}#fireworks span{display:none}}
 </style></head>
 <body>
 <!--GALLERY-->
@@ -324,7 +330,10 @@ body:not(.live) #ui *{pointer-events:none}
   <button id="speed" title="切换速度 · 60 秒一天" aria-label="切换时间播放速度">1×</button>
  </div>
 </div>
-<div id="zoom"><button id="plus" class="glass" title="放大" data-icon="plus"></button><button id="minus" class="glass" title="缩小" data-icon="minus"></button><button id="reset" class="glass" title="恢复初始视角" data-icon="home"></button></div>
+<div id="zoom">
+ <button id="fireworks" class="glass" aria-pressed="false" title="大宁湖烟花 · 切到夜景并播放" data-icon="fireworks"><span>烟花</span></button>
+ <button id="plus" class="glass" title="放大" data-icon="plus"></button><button id="minus" class="glass" title="缩小" data-icon="minus"></button><button id="reset" class="glass" title="恢复初始视角" data-icon="home"></button>
+</div>
 <div id="attribution">
  <button id="about" data-icon="info">操作说明</button>
  <button id="drift" aria-pressed="false" data-icon="wind"><span id="effectName">花雨</span></button>
