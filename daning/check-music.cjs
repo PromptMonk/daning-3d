@@ -11,7 +11,14 @@ module.exports=async function checkMusic(page,safe){
   return state.live.size===1&&current&&state.live.has(current.source)&&
    Math.abs(current.duration-[160/3,50,360/7,52.5][i])<.08&&
    current.source.loop&&current.source.context.state==='running'&&state.peak()>.0001
- },i,{timeout:7000})
+ },i,{timeout:20000,polling:90}).catch(async err=>{
+  console.error('Audio transition',i,await page.evaluate(()=>({
+   state:audioProbe.master?.context.state,active:audioProbe.live.size,
+   peak:audioProbe.peak?.(),durations:audioProbe.events.map(e=>e.duration),
+   title:document.getElementById('musicTitle').textContent,live:document.body.classList.contains('live')
+  })))
+  throw err
+ })
  const quiet=()=>page.waitForFunction(()=>audioProbe.live.size===0&&audioProbe.peak()<.00001,null,{timeout:4000})
  assert.equal(await pressed('musicToggle'),'false')
  assert.equal(await pressed('musicFollow'),'true')

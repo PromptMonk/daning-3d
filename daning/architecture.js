@@ -6,56 +6,41 @@ function detailAt(x,z,a){
  const cs=Math.cos(a),sn=Math.sin(a)
  return (u,y,v,w,h,d,c,f=0)=>box(x+u*cs+v*sn,y,z-u*sn+v*cs,w,h,d,c,f,a)
 }
+// Three separate spans along the mapped causeway, joined by a low footpath
+// on the two islands. Pedestrians sample this same height function.
 function archWay(){
- // Cut through the wall for the three vaulted openings.
- let profile=new T.Shape()
- profile.moveTo(-17,0);profile.lineTo(-17,.64)
- for(let x of [-11,-2,7]){
-  profile.lineTo(x-4.5,.64)
-  profile.quadraticCurveTo(x,3.04,x+4.5,.64)
- }
- profile.lineTo(14,.64);profile.lineTo(14,0)
- for(let x of [7,-2,-11]){
-  profile.lineTo(x+3.44,0);profile.lineTo(x+3.44,.16)
-  profile.bezierCurveTo(x+3.44,1.86,x-3.44,1.86,x-3.44,.16)
-  profile.lineTo(x-3.44,0)
- }
- profile.closePath()
- let arch=new T.ExtrudeGeometry(profile,{depth:1.38,bevelEnabled:false,curveSegments:22})
- draw(arch,0,0,-8.69,1,1,1,0xdecbab)
- for(let x of [-11,-2,7]){
-  for(let s of [-1,1]){
-   let prev
-   for(let i=0;i<=20;i++){
-    let u=i/10-1,y=.64+1.2*(1-u*u),p=V(x+4.5*u,y,-8+s*.64)
-    if(i%2===0){
-     box(p.x,y+.28,p.z,.113,.64,.115,white)
-     box(p.x,y+.61,p.z,.146,.07,.14,ivory)
-     if(i%10===0)lampAt(p.x,y+.67,p.z)
+ const n=136,length=bridgeRoute.getLength()
+ let prev
+ for(let i=0;i<=n;i++){
+  const u=i/n,p=bridgeRoute.getPointAt(u),a=bridgeRoute.getTangentAt(u)
+  const y=archHeight(u),yaw=-Math.atan2(a.z,a.x)
+  const depth=Math.min(y,Math.max(.14,.39-y*.23))
+  box(p.x,y-depth/2,p.z,length/n+.047,depth,1.18,0xe8d2ae,0,yaw)
+  if(i%2)continue
+  const rails=[]
+  for(const side of [-1,1]){
+   const pos=V(p.x-.54*side*a.z,y,p.z+.54*side*a.x)
+   rails.push(pos)
+   if(i%4===0){
+    box(pos.x,y+.23,pos.z,.098,.49,.105,ivory,0,yaw)
+    box(pos.x,y+.498,pos.z,.135,.065,.13,white,0,yaw)
+    if(i%16===4)lampAt(pos.x,y+.61,pos.z)
+   }
+   if(prev){
+    const last=prev[rails.length-1]
+    for(const level of [.01,.21,.45]){
+     const delta=V(0,level,0)
+     rod(last.clone().add(delta),pos.clone().add(delta),level===.21?.025:.047,level?white:gold,level?0:1)
     }
-    if(prev){
-     rod(prev,p,.065,gold,1)
-     rod(prev.clone().add(V(0,.47,0)),p.clone().add(V(0,.47,0)),.055,white)
-     rod(prev.clone().add(V(0,.22,0)),p.clone().add(V(0,.22,0)),.034,ivory)
-    }
-    prev=p
    }
   }
-  glow(x,.28,-7.4,4.2,.58)
+  prev=rails
  }
 }
-function lampAt(x,y,z){draw(ball,x,y,z,.09,.11,.09,white,1);glow(x,y,z,1.97,.86)}
+function lampAt(x,y,z){draw(ball,x,y,z,.077,.092,.077,white,1);glow(x,y,z,1.53,.83)}
 archWay()
-for(let [x,sign] of [[-17,-1],[14,1]]){
- for(let i=0;i<7;i++){
-  let h=.64-i*.083
-  box(x+sign*(i+.5)*.365,h/2,-8,.37,h,1.39,0xe1d1b9)
-  for(let z of [-8.65,-7.35])box(x+sign*(i+.5)*.365,h,z,.37,.072,.07,gold,1)
- }
- lamp(x+sign*2.3,-7.12)
-}
 function circus(x,z){
- ellipse(x,z,10,9.7,'#b8aa97');shade(x,z,10,9)
+ ellipse(x,z,5.41,5.36,'#baa890');shade(x,z,5.48,5.37)
  for(let i=0;i<5;i++)round(x,i*.127+.068,z,8.51-i*.28,.135,ivory)
  round(x,2,z,6.84,2.95,0x483d32)
  for(let i=0;i<64;i++){
@@ -91,7 +76,7 @@ function circus(x,z){
  let geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.computeVertexNormals()
- let m=glsl(`attribute vec3 color;varying vec3 C,W,N;void main(){C=color;W=position;N=normal;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,`
+ let m=glsl(`attribute vec3 color;varying vec3 C,W,N;void main(){C=color;W=(modelMatrix*vec4(position,1.)).xyz;N=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,`
  varying vec3 C,W,N;uniform float night;
  ${code}
  void main(){
@@ -100,17 +85,19 @@ function circus(x,z){
  float l=pow(max(0.,dot(r,normalize(vec3(-.64,.76,.25)))),7.);
  vec3 c=C*(.43+.43*h+.14*max(0.,n.y))+.56*l*vec3(1.,1.,.8);
  c*=mix(vec3(1.),vec3(.76,.68,.64),night);
- c+=vec3(.48,.25,.083)*night*pow(1.-clamp((W.y-4.)/6.,0.,1.),2.);
+ c+=vec3(.48,.25,.083)*night*pow(1.-clamp((W.y-2.36)/6.,0.,1.),2.);
  c+=pow(max(0.,dot(r,normalize(vec3(.71,.34,.47)))),30.)*vec3(.81,.65,.43);
- c+=vec3(.34,.22,.12)*pow(1.-clamp((W.y-4.)/3.,0.,1.),2.);
+ c+=vec3(.34,.22,.12)*pow(1.-clamp((W.y-2.36)/3.,0.,1.),2.);
  if(snow>.5){
   float flake=noise(W.xz*2.4);
-  float cap=smoothstep(8.77,9.58,W.y+.68*(flake-.5)+.57*sin(W.x*2.+W.z*.68));
-  c=mix(c,powder(.63-.07*(W.x-6.),flake),cap);
+  float cap=smoothstep(5.17,5.65,W.y+.68*(flake-.5)+.57*sin(W.x*2.+W.z*.68));
+  c=mix(c,powder(.63-.07*(W.x+21.275),flake),cap);
  }
  gl_FragColor=vec4(c,1.);
  }`,{},{side:T.DoubleSide})
- scene.add(new T.Mesh(geo,m))
+ const dome=new T.Mesh(geo,m)
+ dome.scale.setScalar(domeScale);dome.position.set(x*(1-domeScale),0,z*(1-domeScale))
+ scene.add(dome)
  round(x,10.8,z,1.05,.16,0xffe5b4,1)
  round(x,10.96,z,.83,.2,brass,2)
  for(let i=0;i<12;i++){
@@ -138,12 +125,15 @@ function circus(x,z){
  const plaque=glsl(basicVert,`varying vec2 v;uniform sampler2D map;
  void main(){gl_FragColor=texture2D(map,v);}`,{map:{value:new T.CanvasTexture(sign)}})
  let entry=new T.Mesh(new T.PlaneGeometry(4.56,.68),plaque)
- entry.position.set(x,2.96,z+8.18);scene.add(entry)
+ entry.scale.setScalar(domeScale);entry.position.set(x,2.96*domeScale,z+8.18*domeScale);scene.add(entry)
  for(let dx of [-2.76,-1.8,1.8,2.76])draw(pole,x+dx,1.53,z+7.92,.086,2.2,.086,ivory)
 }
-circus(6,-23.6)
+const domeScale=.59
+landmark={x:circusAt[0],z:circusAt[1],scale:domeScale}
+circus(...circusAt)
+landmark=null
 function tower(x,z,a){
- const w=7.9,d=6.7,base=5.4,h=24.1
+ const w=7.9,d=6.7,base=5.4/.77,h=15.16
  const local=detailAt(x,z,a)
  facade(x,base+h/2,z,w,h,d,4,a,30,20)
  for(let j=1;j<20;j++){
@@ -186,7 +176,7 @@ function tower(x,z,a){
  }
 }
 function mall(){
- let x=32,z=-20
+ let [x,z]=mallAt
  shade(x,z,19,16)
  ellipse(x,z,6.85,5.63,'#d1c4ab')
  for(let r of [5.5,4.5,3.5]){
@@ -233,143 +223,170 @@ function mall(){
  logo.position.set(x,1.93,z+12.36);scene.add(logo)
  box(x,1.94,z+12.23,4.51,.8,.22,brass,2)
  for(let j=0;j<3;j++)box(x,.048+j*.083,z+12.91-j*.28,5.2,.128,.46,ivory)
- for(let [X,Z,a] of [[22,-24,.31],[36,-28,-.39]]){
+ for(let [X,Z,a] of [[x-8.96,z-2,.16],[x+3.9,z-6.43,-.19]]){
   facade(X,2.69,Z,9.54,5.38,8.49,6,a,16,5)
+  landmark={x:X,z:Z,scale:.77}
   tower(X,Z,a)
+  landmark=null
  }
 }
 mall()
-function cityBlock(x,z,w,d,h,style,r=0){
- let c=choose([ivory,0xeddeca,0xe0c9aa,0xf8f2e4,0xe3d7c5])
- shade(x,z,w*1.25,d*1.3,.8)
- ctx.save();ctx.translate(x,z);ctx.rotate(-r)
- let footprint=new Path2D()
- footprint.rect(-w/2,-d/2,w,d)
- ctx.shadowBlur=23;ctx.shadowOffsetX=h*4;ctx.shadowOffsetY=-h*3;ctx.shadowColor='#36241792';ctx.fillStyle='#61594f';ctx.fill(footprint);ctx.restore()
- const add=detailAt(x,z,r),floors=Math.max(3,Math.round(h*(style===5?1.24:1.11)))
- const variant=Math.abs(Math.floor(x*8+z*13))%3
- facade(x,h*.5,z,w,h,d,style,r,Math.round(w*(style===5?1.72:2.34)),floors,c)
- add(0,h+.064,0,w+.18,.16,d+.18,ivory)
- add(0,h+.17,0,w-.21,.091,d-.21,0x797266)
- const top=h+.217
- const roofH=.38+variant*.27
- add(-w*.14,top+roofH/2,-d*.1,w*.44,roofH,d*.49,0xb7a893)
- add(-w*.14,top+roofH,-d*.1,w*.47,.108,d*.52,0xece2ce)
- for(let i=0;i<3;i++){
-  add(w*.255,top+.115,(i-1)*.79,.86,.23,.67,0xd1c4b2)
-  add(w*.255,top+.239,(i-1)*.79,.58,.04,.46,0x444f4d)
- }
- if(style===4){
-  if(variant===2){
-   add(0,top+.49,0,w*.91,.98,d*.89,0x405359)
-   for(let j=0;j<=3;j++)add(0,top+.26+j*.232,0,w*.93,.077,d*.92,j===3?white:brass,j===3?1:2)
-   add(0,top+1.1,0,w*.72,.22,d*.66,0xa39b8c)
-  }
-  for(let k=-2;k<=2;k++)add(w*k*.244,h*.5,0,.114,h,d+.25,k===0&&variant===1?gold:ivory,k===0&&variant===1?1:0)
-  for(let j=3;j<floors;j+=4)add(0,h*j/floors,0,w+.17,.13,d+.17,0xcbb693)
- }else if(style===5){
-  for(let side of [-1,1]){
-   let u=side*w*.316
-   add(u,h*.5,d*.5+.03,w*.246,h,.078,0x524637)
-   for(let j=1;j<floors;j++){
-    const level=h*j/floors
-    add(u,level,d*.5+.197,w*.272,.084,.47,ivory)
-    add(u,level+.185,d*.5+.401,w*.257,.272,.05,0x607272)
-    add(u,level+.334,d*.5+.401,w*.265,.049,.071,0xe7c99a)
-    add(u,level+.326,d*.5+.081,w*.186,.43,.038,(j+variant)%4===0?gold:0x45545a,(j+variant)%4===0?1:0)
-   }
-   add(side*w*.47,h*.5,0,.224,h,d+.12,c)
-  }
- }else{
-  for(let j=1;j<floors;j++)add(0,h*j/floors,0,w+.094,.084,d+.098,0xb59a75,2)
-  for(let k=-2;k<=2;k++)add(w*k*.241,h*.5,d*.5+.038,.137,h,.17,ivory)
-  add(0,top,0,w+.15,.128,d+.17,0xcaa46f,2)
-  add(0,top+.095,d*.5,.74*w,.17,.14,0x557135)
- }
- add(0,h-.148,0,w+.11,.105,d+.11,gold,1)
- add(0,1.06,d*.5+.31,w*.68,.132,.8,0x745335,2)
- add(0,1.01,d*.5+.724,w*.69,.061,.07,0xffcd7d,1)
- for(let k of [-1,1])add(k*w*.287,.49,d*.5+.57,.077,.98,.079,ivory)
- if(style===6||h>11)glow(x,1,z+d/2,2.86,.67)
+// Daning International: low shopfronts along two pedestrian streets across
+// Daning Road, with a taller block at the southern end of the retail parcel.
+const retail=polygon(geography.blocks[2])
+paint(retail,'#d7bf99')
+sideStreets.paintRoads()
+for(const [s,w,h] of [
+ [348,-87,3.52],[382,-47,3.97],[420,3,3.37],[452,48,4.14],
+ [403,-115,3.85],[437,-69,3.38],[470,-21,4.63],[502,15,3.5],
+ [459,-149,4.3],[487,-98,3.68],[526,-47,8.02],[556,-12,5.58]
+]){
+ const [x,z]=site([s,w])
+ if(!nearStreet(x,z,2.3))cityBlock(x,z,3.83,4.34,h,h>6?4:6,.57)
 }
-// The background blocks are intentionally compressed in depth.
-for(let i=-67;i<70;i+=6.85){
- for(let j of [-54,-46]){
-  let h=(j===-54?8:3)+rng()*(j===-54?10:7)
-  if(i>-9&&i<12)h*=.56
-  cityBlock(i,j,3.5+rng()*2,3.91,h,choose([4,5]),.09)
+for(const [s,w] of [[375,-86],[418,-34],[454,23],[512,-75],[476,-124]]){
+ const [x,z]=site([s,w])
+ ellipse(x,z,.95,.95,'#efdbb1')
+ tree(x,z,.74);lamp(x+.51,z+.52,.73)
+}
+const occupied=[]
+const entrances=geography.metro.map(site)
+function freeBlock(x,z,w,d){
+ if(Math.abs(x)+w*.54>71||Math.abs(z+7)+d*.55>79)return false
+ if(inPath(parkBoundary,x,z)||inPath(plot,x,z)||inStroke(plot,4,x,z)||inPath(retail,x,z))return false
+ if(x> -30&&x< -14&&z< -24&&z> -44)return false
+ if(Math.hypot(x-circusAt[0],z-circusAt[1])<6+Math.max(w,d)*.57)return false
+ if(entrances.some(([u,v])=>Math.hypot(u-x,v-z)<3+Math.max(w,d)*.56))return false
+ if(occupied.some(([u,v,a,b])=>Math.abs(x-u)<(w+a)*.5+.67&&Math.abs(z-v)<(d+b)*.5+.67))return false
+ for(const u of [x-w/2,x+w/2])for(const v of [z-d/2,z+d/2]){
+  if(nearStreet(u,v,.91)||locals.some(p=>inStroke(p,3.1,u,v))||inPath(edge,u,v))return false
+ }
+ occupied.push([x,z,w,d])
+ return true
+}
+function neighbourhood(x,z,w,d,h,r,style){
+ cityBlock(x,z,w,d,h,style,r)
+ for(const s of [-1,1]){
+  const u=x+s*w*.43,v=z+d*.5+1.02
+  if(!nearStreet(u,v,1.04)&&!sideStreets.near(u,v,.53)&&!inPath(edge,u,v))tree(u,v,.49+rng()*.54)
  }
 }
-for(let i=-39;i<-11;i+=6.4){
- cityBlock(i,-29,5.03,5.45,6.4+rng()*12,4,.13)
- cityBlock(i,-21,5.71,4.8,2.57+rng()*4,6,.08)
- for(let j=0;j<5;j++)tree(i+rng()*5,-17+rng(),.91+rng()*.56)
-}
-for(let x of [-67,-57,57,66]){
- for(let z=-30;z<=30;z+=7.81){
-  let h=z>2?2.65+rng()*5:5+rng()*10
-  cityBlock(x,z,5+rng(),4.4,h,5)
-  for(let dx of [-1,0,1])tree(x+dx*2.8,z+3,.7+rng()*.51)
+// Recover the dominant wall direction and footprint size for mapped buildings.
+for(const footprint of geography.buildings){
+ const pts=footprint.map(site)
+ let len=0,r=0
+ for(let i=0;i<pts.length;i++){
+  const [x,z]=pts[i],[u,v]=pts[(i+1)%pts.length],l=Math.hypot(u-x,v-z)
+  if(l>len){len=l;r=Math.atan2(z-v,u-x)}
  }
+ r-=Math.round(r/(PI/2))*PI/2
+ const cs=Math.cos(r),sn=Math.sin(r)
+ const U=pts.map(([x,z])=>x*cs-z*sn),W=pts.map(([x,z])=>x*sn+z*cs)
+ const u=(Math.max(...U)+Math.min(...U))/2,v=(Math.max(...W)+Math.min(...W))/2
+ const x=u*cs+v*sn,z=v*cs-u*sn
+ const w=clamp(Math.max(...U)-Math.min(...U),1.72,7.6),d=clamp(Math.max(...W)-Math.min(...W),1.86,7.5)
+ if(freeBlock(x,z,w,d))neighbourhood(x,z,w,d,2.55+rng()*(z>6?4.4:z< -16?2.3:5.6),r,5)
 }
-for(let i=0;i<6;i++)cityBlock(40+i%2*4,5+Math.floor(i/2)*6,3.34,4.4,2.78+rng()*2.46,6)
-for(let i=-39;i<43;i+=1.56){
- if(i>14&&i<28)continue
- const s=.61+rng()*.58
- if(Math.abs(i-6)>3.25)tree(i,-15.23+Math.cos(i)*.48,s)
- else tree(i-3.2,-31.84,.76*s)
+// Fill blocks without building coverage with illustrative residential slabs.
+// Leave the park boundary and both carriageways clear.
+for(let j=0;j<22;j++)for(let i=0;i<18;i++){
+ const x=-67+i*7.91+rng()*1.4,z=-82+j*7.17+rng()
+ const w=3.58+rng()*2,d=3.2+rng()*1.04
+ if(!freeBlock(x,z,w,d))continue
+ const hotel=Math.abs(x+44)<9&&Math.abs(z-18)<8
+ const commercial=z< -54||x< -38||x>22&&z< -31
+ const h=hotel?10+rng()*4:(z>21?2.3:3.6)+rng()*(commercial?7.7:z>18?3.7:5.2)
+ neighbourhood(x,z,w,d,h,z< -50&&x>9?.45:x< -39&&z>4?-.18:.087,commercial?choose([4,6]):5)
 }
-for(let i=-6;i<16;i+=2.4)lamp(i,-14.47)
-for(let i=0;i<6;i++)tree(-8.56+i*.84,-18.65,.78+rng()*.68)
-// Pavilion next to the beach
-for(let [x,z] of [[-30,19.5],[-25,20.8]]){
- round(x,.19,z,2,.36,ivory)
- for(let i=0;i<8;i++){
-  let a=i*PI/4
-  draw(pole,x+Math.cos(a)*1.56,1.46,z+Math.sin(a)*1.56,.09,2.26,.09,ivory)
+landscapeEntrances()
+for(let j=0;j<1580;j++){
+ const x=rng()*142-71,z=rng()*158-86
+ if(inPath(parkBoundary,x,z)||inPath(plot,x,z)||inPath(retail,x,z)||nearStreet(x,z,.78)||locals.some(p=>inStroke(p,3,x,z)))continue
+ if(occupied.some(([u,v,w,d])=>Math.abs(u-x)<w*.54+.18&&Math.abs(v-z)<d*.57+.5))continue
+ if(Math.hypot(x-circusAt[0],z-circusAt[1])>6.4)tree(x,z,.51+rng()*.73)
+}
+// The conference centre sits at the narrow western neck of the main basin.
+const hallAt=site([132,652])
+cityBlock(...hallAt,3.71,4.35,2.01,6,.05)
+// Two park entrances and the metro pavilions.
+function wayfinding(text,x,y,z,yaw,width,height,bg){
+ const sign=document.createElement('canvas')
+ sign.width=512;sign.height=Math.round(512*height/width)
+ const pen=sign.getContext('2d')
+ pen.fillStyle=bg;pen.fillRect(0,0,sign.width,sign.height)
+ pen.fillStyle='#fff6d6';pen.font='600 '+Math.round(.81*sign.height)+'px Microsoft YaHei'
+ pen.textBaseline='middle';pen.textAlign='center';pen.fillText(text,256,sign.height*.53,475)
+ const m=new T.Mesh(new T.PlaneGeometry(width,height),glsl(basicVert,
+ 'varying vec2 v;uniform sampler2D map;void main(){gl_FragColor=texture2D(map,v);}',
+ {map:{value:new T.CanvasTexture(sign)}}))
+ m.position.set(x,y,z);m.rotation.y=yaw;scene.add(m)
+}
+const gates=[site([-57,531]),site([-80,1])]
+for(const [i,[x,z]] of gates.entries()){
+ const a=i?0:PI/2,at=detailAt(x,z,a)
+ for(const dx of [-2.1,-1.45,1.45,2.1]){
+  at(dx,.81,0,.17,1.62,.23,ivory)
+  at(dx,1.53,0,.22,.23,.26,gold,1)
  }
- round(x,2.63,z,2.05,.21,ivory)
- round(x,2.49,z,1.91,.09,gold,1)
- draw(newCone(),x,3.32,z,2.19,1.24,2.19,0xb78a58,2)
- glow(x,1.68,z,3.1,.84)
+ at(0,1.88,0,4.75,.44,.48,0x70533a)
+ at(0,2.17,0,5.03,.12,.63,brass,2)
+ at(0,1.63,0,4.75,.053,.52,gold,1)
+ for(const side of [-1,1])wayfinding('大 宁 公 园',x+.25*side*Math.sin(a),1.88,z+.25*side*Math.cos(a),side>0?a:a+PI,2.39,.438,'#624028')
 }
-// Entrance gardens, promenade furniture and miniature figures.
-for(let [x,z] of [[-6,-21],[-7,-27],[15,-20],[17,-29],[11,-31],[22,-5],[30,-4],[40,-6],[38,-2],[-10,-25],[-34,-16]]){
- ellipse(x,z,2.3,1.64,'#e8d9be');ellipse(x,z,2.15,1.54,'#657936')
- for(let i=0;i<8;i++)tree(x+rng()*2.6-1.3,z+rng()*1.56-.78,.42+rng()*.86)
-}
-const shoreVisitors=[]
-for(let i=0;i<340;i++){
- let p=bank[i],a=bank[(i+1)%340].clone().sub(p).normalize()
- const x=p.x+a.z*.82,z=p.z-a.x*.82
- if(Math.abs(z+8)<1.54||x< -31)continue
- if(i%18===3){
-  let ang=Math.atan2(-a.z,a.x)
-  box(x,.16,z,.93,.08,.23,0x94693d,0,ang)
-  box(x+.104*a.z,.27,z-.104*a.x,.93,.18,.04,0xb67d43,0,ang)
-  for(let side of [-.36,.36])box(x+side*a.x,.078,z+side*a.z,.078,.15,.22,0x514639,0,ang)
- }
- if(i%19===0||i%23===7){
-  shoreVisitors.push({x:p.x+a.z*.62,z:p.z-a.x*.62,yaw:Math.atan2(a.x,-a.z),
-   coat:choose([ivory,0xbf582b,0xfae0be,0x567178,0x7a4031])})
- }
-}
-for(let i=0;i<180;i++){
- let x=rng()*29-17,z=28+.031*x*x+rng()*1.3
- if(z>31||walks.some(([p,w])=>inStroke(p,w+.88,x,z)))continue
- let s=.15+rng()*.34
- shade(x,z,s*1.5);draw(leaf,x,.26,z,s,s*.93,s,choose([0x70822e,0x696022,0x416024]),3)
+for(const [i,[x,z]] of entrances.entries()){
+ box(x,.47,z,2.25,.94,1.06,0x36515c,0,.1)
+ box(x,1.05,z,2.46,.16,1.26,ivory,0,.1)
+ box(x,1.17,z,2.44,.15,1.23,0xe73637,0,.1)
+ box(x,1.32,z,.14,.14,1.32,white,1,.1)
+ wayfinding('上海马戏城  '+(i+1),x+.057,.77,z+.555,.1,2.1,.35,'#a62e30')
+ glow(x,1.1,z+.5,1.6,.64)
 }
 const roads=new T.Group()
-for(let [x,z,w,d] of [[0,-37.5,144,6.42],[-48,-.7,6.43,73.4]]){
- const a=new T.Mesh(new T.PlaneGeometry(w,d).rotateX(-PI/2),
-   new T.MeshBasicMaterial({color:0xc9903b,transparent:true,opacity:.33,depthWrite:false}))
- a.position.set(x,.03,z);roads.add(a)
- for(let k of [-1,1]){
-  let stripe=new T.Mesh(new T.PlaneGeometry(w>d?w:.115,w>d?.115:d).rotateX(-PI/2),new T.MeshBasicMaterial({color:0xffcd7a}))
-  stripe.position.set(w>d?x:x+k*w/2,.04,w>d?z+k*d/2:z);roads.add(stripe)
+function highlight(points,color,width,alpha,dash=false,height=.095,order=dash?9:8){
+ const vertices=[]
+ // Use the same mitered offsets as the deck. Clip each edge at the table
+ // boundary instead of scaling the off-table endpoints toward its centre.
+ const left=streetPlan.parallel(points,-width/2),right=streetPlan.parallel(points,width/2)
+ function strip(a,b,c,d){
+  let poly=[a,b,c,d]
+  for(const [axis,bound,sign] of [[0,-72,-1],[0,72,1],[1,-87,-1],[1,73,1]]){
+   const next=[]
+   for(let i=0;i<poly.length;i++){
+    const p=poly[i],q=poly[(i+1)%poly.length]
+    const inside=(p[axis]-bound)*sign<=0
+    if(inside)next.push(p)
+    if(inside!==((q[axis]-bound)*sign<=0)){
+     const t=(bound-p[axis])/(q[axis]-p[axis])
+     next.push([p[0]+t*(q[0]-p[0]),p[1]+t*(q[1]-p[1])])
+    }
+   }
+   poly=next
+  }
+  for(let i=2;i<poly.length;i++)for(const [x,z] of [poly[0],poly[i-1],poly[i]])vertices.push(x,height,z)
  }
+ for(let i=1;i<points.length;i++){
+  if(!dash){strip(left[i-1],right[i-1],right[i],left[i]);continue}
+  const p=points[i-1],q=points[i],dir=unit(p,q),len=Math.hypot(p[0]-q[0],p[1]-q[1])
+  for(let s=0;s<len;s+=1.88){
+   const end=Math.min(len,s+1.03),r=width/2
+   strip(shift(p,dir,s,-r),shift(p,dir,s,r),shift(p,dir,end,r),shift(p,dir,end,-r))
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+ const m=new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:true,opacity:alpha,depthTest:false,depthWrite:false,side:T.DoubleSide}))
+ m.renderOrder=order;roads.add(m)
 }
+for(const {points,half} of streets)highlight(points,0xffbe51,half*2,.32)
+highlight(streetPlan.portals,0xffce75,.62,.9,true)
+const metroLine=[[-440,-18],[-202,-30],[-95,-36],[-20,-42],[90,-58],[180,-78],[257,-102],[310,-119],[370,-145],[466,-191],[555,-241],[646,-298],[749,-356]].map(site)
+highlight(elevated.pts,0x52d6ff,3.48,.67,false,streetPlan.deck.y+.05,9)
+highlight(metroLine,0xe63232,.87,.96,false,.095,10)
+for(const [r,color] of [[1.48,0xc22332],[.96,0xfff6e3]]){
+ const disc=new T.Mesh(new T.CircleGeometry(r,36).rotateX(-PI/2),new T.MeshBasicMaterial({color,transparent:true,depthTest:false,depthWrite:false}))
+ disc.position.set(metroLine[1][0],.18,metroLine[1][1]);disc.renderOrder=r>1?11:12;roads.add(disc)
+}
+for(const m of roads.children)m.userData.alpha=m.material.opacity
 roads.visible=false;scene.add(roads)
 // A winter detail on the lawn. Flagged instances share the regular draw calls.
 function snowman(x,z,s){
@@ -388,9 +405,7 @@ function snowman(x,z,s){
  part(newCone(),0,1.348,.538,.075,.327,.074,0xef6621,new T.Quaternion().setFromAxisAngle(V(1,0,0),PI/2))
  for(let y of [.39,.65,.85])part(ball,.066,y,.562-(y>.72?.07:0),.047,.047,.055,0x35251e)
 }
-snowman(-2,25.36,1.09)
-snowman(-.63,25.39,.73)
-// Two groves frame the central flower meadow.
-for(const [x,z,s] of [[-14,28.35,1.34],[-12.35,29.42,1.13],[-10.39,29.38,1.49],[-8.57,30.27,1.02],[3,29.24,1.16],[4.53,30.16,1.4],[6,31,1.03],[11,26.26,1.61],[12.64,27.24,1.25],[14.42,26.63,1.18]])tree(x,z,s)
+snowman(-25,-11,1.09)
+snowman(-23.63,-10.97,.73)
 const floorMesh=board()
 flush();lights()

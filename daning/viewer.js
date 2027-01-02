@@ -1,4 +1,5 @@
 const icons={
+ run:'M16.5 5.1A1.9 1.9 0 1 1 16.5 1.3A1.9 1.9 0 0 1 16.5 5.1 M5 10L8 6.8L13 7.4L16 11H21 M13 7.4L10 13L15 16L14 22 M10 13L7 18H2',
  music:'M9 17V6L21 3V14M9 10L21 7M9 17A3.5 2.8 0 1 1 2 17A3.5 2.8 0 1 1 9 17M21 14A3.5 2.8 0 1 1 14 14A3.5 2.8 0 1 1 21 14',
  chevron:'M5 9L12 16L19 9',
  speaker:'M3 9H7L13 4V20L7 15H3Z M16 9Q19 12 16 15 M19 6Q25 12 19 18',
@@ -27,27 +28,44 @@ for(let b of document.querySelectorAll('[data-icon]')){
  if(b.title)b.setAttribute('aria-label',b.title)
 }
 const presets=[
- [1.7,7,0,.245,.31,104],
- [-6,1.7,3,-.41,.59,75],
- [6,4.4,-23,.42,.31,42],
- [29,13.5,-23,-.3,.39,87],
- [-30,1,7,.47,.53,32],
- [-2,1,-8,.29,.245,34],
- [-2,1,-37.5,.52,1.25,83],
- [-48,1,-5,-.6,.87,55],
- [0,1,-7,0,1.18,202],
- [0,1,-7,0,1.51,216],
- [-47.3,1,-34.6,.235,.788,26.2],
- [0,.6,5,-.22,.26,29],
- [-3.6,5.7,3,.25,.46,39],
- [-1.6,1.4,-8,.51,.392,20.6],
- [-16,2.35,4.44,.34,.535,8.6]
+ [-8.3,4.3,.4,.69,.485,115],
+ [-3,1.4,17,.16,.69,53],
+ [-21.28,2.7,-42.2,-.22,.39,24],
+ [2,7.2,-40,-.22,.59,66],
+ [-16.9,.6,20,-.48,.54,25],
+ [.1,.8,9.4,.32,.45,26],
+ [21,1,-62,1.28,1.12,88],
+ [-31,1,-4,.08,1.16,124],
+ [6,1,-7,PI/2,1.38,284],
+ [7,1,-7,PI/2,1.536,291],
+ [-26.4,1,43.2,-.46,.81,26.2],
+ [-5,.6,17.5,-.19,.43,20],
+ [-3,5.1,17,.23,.52,36],
+ [.08,1.02,9.33,-.1,.43,15.4],
+ [6,2.35,20.42,.36,.52,8.6],
+ [28,1,-30,1.05,1.21,113],
+ [1,1,43,1.44,1.32,132],
+ [-34,1.6,-43,.38,.88,43],
+ [-36,1,-47,.26,.78,43],
+ [-27,1,18,.14,.74,36],
+ [-6,1,32,.23,.63,36],
+ [30.4,1.86,-39.7,.08,.434,17.6],
+ [5,1,43.57,.27,1.1,88],
+ [-19,4.23,-50.1,2.22,.74,25],
+ [16.5,3.38,-9.9,1.77,.55,20.5]
 ]
 let state=presets[0].slice(),tween,queued=false,settle,mode=0,index=0
 const nav=[...document.querySelectorAll('nav button')],tools=[...document.querySelectorAll('aside button')]
 function mark(btn,on){btn.classList.toggle('active',on);btn.setAttribute('aria-pressed',on)}
 function select(n){index=n;nav.forEach((b,i)=>mark(b,i===n))}
-function go(n,target=presets[n].slice()){
+function frameSlope(aspect){
+ return Math.tan(33*PI/360)*clamp(1.58/aspect,1,2.84)
+}
+function go(n,target=n===25?cityMotion.runnerView():presets[n].slice()){
+ if((n===8||n===9)&&innerHeight>innerWidth){
+  const width=innerWidth*.99
+  target[5]=clamp(160*innerHeight/(2*width*frameSlope(innerWidth/innerHeight)),150,310)
+ }
  clearFade()
  select(n)
  const heading=target[3]
@@ -56,8 +74,15 @@ function go(n,target=presets[n].slice()){
  schedule()
 }
 const places=[
- ['大宁湖',-9,.2,10,1],['上海马戏城',6,10.5,-23.6,2],['久光中心',35,28,-26,3],['白沙滩',-34,0,8,4],['三拱堤桥',-2,1.76,-8,5],
- ['共和新路',-4,0,-37.5,6],['广中西路',-48,0,-5,7]
+ ['大宁湖',-7,.2,18,1],['上海马戏城',circusAt[0],6.85,circusAt[1],2],['上海久光中心',mallAt[0]+3.9,18.36,mallAt[1]-6.43,3],
+ ['白沙滩',-17.52,.24,21.7,4],['湖心堤桥',7.12,1.35,10.81,5],
+ ['共和新路',21,.1,-61.6,6],['广中西路',-35.24,.1,-5,7],
+ ['大宁路',37,.1,-15.62,15],['万荣路',40,.1,40.54,16],
+ ['上海马戏城站',metroLine[1][0],.22,metroLine[1][1],17],
+ ['大宁公园东门',gates[1][0],2,gates[1][1],18],['公园北门',gates[0][0],2,gates[0][1],19],
+ ['大宁会议中心',hallAt[0],2.3,hallAt[1],20],['大宁国际商业广场',31.2,4.2,-49.4,21],
+ ['万荣路地道',9.5,.1,43.95,22],['南北高架路',-19,streetPlan.deck.y+.08,-50.1,23],
+ ['住宅街区',9.6,4,-11.2,24]
 ].map(([name,x,y,z,key])=>{
  let el=document.createElement('button');el.textContent=name
  el.onclick=()=>go(key);$('pins').append(el)
@@ -65,23 +90,53 @@ const places=[
 })
 function modeTo(m){
  mode=m;tools.forEach((b,i)=>mark(b,i===m));roads.visible=mode===2
+ $('legend').hidden=mode!==2
  if(m===0)go(0);else if(m===2)go(9);else if(m===1)go(8);else schedule()
 }
 tools.forEach((b,i)=>b.onclick=()=>modeTo(i))
 nav.forEach((b,i)=>b.onclick=()=>{if(mode===2||i===0)modeTo(0);go(i)})
+$('northUp').onclick=()=>{
+ const target=state.slice()
+ target[3]=PI/2;target[4]=1.536
+ go(-1,target)
+}
 function updateLabels(){
+ const ruler=$('ruler')
+ ruler.hidden=state[4]<1.09||mode===3
+ if(!ruler.hidden){
+  // Horizontal ground scale at the point under the centre of the screen.
+  const reach=state[5]+state[1]/Math.sin(state[4])
+  const px=unitsPerMetre*innerHeight/(2*reach*Math.tan(camera.fov*PI/360))
+  const metres=[1,2,5,10,20,50,100,200,500,1000].filter(m=>px*m<=(innerWidth<600?93:136)).pop()||1
+  ruler.style.width=(px*metres)+'px'
+  ruler.textContent='约 '+metres+' 米'
+ }
  let used=[]
  for(let {el,p,key} of places){
   let q=p.clone().project(camera),x=(1+q.x)*innerWidth/2,y=(1-q.y)*innerHeight/2
-  let show=mode===0?key<=2:mode===1?key<6:mode===2?key>5:false
+  const trafficPin=[6,7,15,16,17,22,23].includes(key)
+  let show=mode===0?key<=3:mode===1?!trafficPin:mode===2?trafficPin:false
   if(index>0&&index<=5&&mode===0)show=key===index
-  if(q.z>1||q.z<-1||x<30||x>innerWidth-30||y<79||y>innerHeight-65)show=false
-  let reverse=x>innerWidth-140||key===4||(innerWidth<520&&key===2)
-  let cx=x+(reverse?-1:1)*76
-  if(used.some(([xx,yy])=>Math.abs(cx-xx)<128&&Math.abs(y-yy)<51))show=false
-  if(cx<(innerWidth<520?105:140)&&y<innerHeight*.57+60)show=false
+  if(state[5]<55&&(mode===2||[21,24].includes(index)))show=false
+  if(q.z>1||q.z<-1||x<30||x>innerWidth-30||y<79||y>innerHeight-95)show=false
+  const compact=innerWidth<=680
+  let reverse=compact?[2,3,6,7,17,18,21].includes(key):[2,4,16,19,20,22].includes(key)||key===3&&mode===0
+  const textWidth=el.textContent.length*(compact?12.5:clamp(.012*innerWidth,14,22))+9
+  let cx=0
+  function fits(left){
+   cx=x+(left?-1:1)*(32+textWidth/2)
+   const min=cx-textWidth/2,max=cx+textWidth/2
+   if(min<5||max>innerWidth-5)return false
+   if(min<(compact?65:131)&&y<innerHeight*.57+60&&y>innerHeight*.23)return false
+   if(compact&&y<194)return false
+   return !used.some(([xx,yy,w])=>Math.abs(cx-xx)<(textWidth+w)/2+6&&Math.abs(y-yy)<(compact?28:36))
+  }
+  if(show&&!fits(reverse)){
+   reverse=!reverse
+   if(!fits(reverse))show=false
+  }
   el.hidden=!show
-  if(show){used.push([cx,y]);el.style.left=x+'px';el.style.top=y+'px';el.classList.toggle('reverse',reverse)}
+  if(show){used.push([cx,y,textWidth]);el.style.left=x+'px';el.style.top=y+'px';el.classList.toggle('reverse',reverse)}
  }
 }
 function resize(){
@@ -90,7 +145,7 @@ function resize(){
  if(w<2||h<2)return
  const ratio=Math.min(devicePixelRatio,1.5,Math.sqrt((reduced?800000:2400000)/(w*h)))
  renderer.setSize(w,h);renderer.setPixelRatio(ratio)
- camera.aspect=w/h;camera.fov=2*Math.atan(Math.tan(33*PI/360)*clamp(1.58/camera.aspect,1,2.84))*180/PI
+ camera.aspect=w/h;camera.fov=2*Math.atan(frameSlope(camera.aspect))*180/PI
  camera.updateProjectionMatrix()
  still.setSize(Math.floor(w*ratio),Math.floor(h*ratio))
  let f=Math.min(.83,Math.sqrt(850000/(w*h)))
@@ -146,7 +201,7 @@ $('master').onclick=()=>{
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>{
  showLayers(false)
  $('motion').focus()
- mode=0;roads.visible=false;tools.forEach((button,i)=>mark(button,i===0))
+ mode=0;roads.visible=false;$('legend').hidden=true;tools.forEach((button,i)=>mark(button,i===0))
  go(+b.dataset.view)
 }
 $('drift').onclick=()=>{
@@ -170,9 +225,14 @@ function advanceEffects(time){
  }
  if(drifting)elapsed.value+=dt
 }
+function movingLayer(id){
+ if(id==='birds')return !cityMotion.roosting
+ if(id==='runners')return cityMotion.population.running>0
+ return true
+}
 function animate(){
  if(!(enabled.size||drifting)||document.hidden||!boot.running()||!document.body.classList.contains('live'))return
- if(!drifting&&enabled.size===1&&enabled.has('birds')&&cityMotion.roosting)return
+ if(!drifting&&!layers.some(id=>enabled.has(id)&&movingLayer(id)))return
  motionTimer=setTimeout(()=>{motionFrame=requestAnimationFrame(time=>{
   if(queued||dragging||tween||document.hidden||!boot.running()||!document.body.classList.contains('live'))return
   advanceEffects(time)
@@ -195,6 +255,13 @@ function render(time){
   if(t>=1){state=tween.to.slice();state[3]=tween.heading;tween=null}
  }
  let [x,y,z,a,b,d]=state
+ // Let the actual paint and traffic show through at street level.
+ if(mode===2){
+  const opacity=clamp((d-55)/38,0,1)
+  roads.visible=opacity>0
+  $('legend').hidden=!roads.visible
+  for(const m of roads.children)m.material.opacity=m.userData.alpha*opacity
+ }
  let dir=V(Math.sin(a)*Math.cos(b),Math.sin(b),Math.cos(a)*Math.cos(b))
  camera.position.copy(dir).multiplyScalar(d).add(V(x,y,z));camera.lookAt(x,y,z);camera.updateMatrixWorld()
  updateLabels()
@@ -285,14 +352,14 @@ $('full').onclick=async()=>{
 }
 $('about').onclick=()=>{$('help').style.display=$('help').style.display==='block'?'none':'block'}
 function manual(){clearFade();tween=null;dragging=true;select(-1);schedule()}
-function zoom(f){state[5]=clamp(state[5]*f,state[5]<20?presets[14][5]:20,235);manual()}
+function zoom(f){state[5]=clamp(state[5]*f,presets[14][5],310);manual()}
 $('plus').onclick=()=>zoom(.8);$('minus').onclick=()=>zoom(1.25)
 const canvas=$('model'),points=new Map()
 function pan(dx,dy){
  let a=state[3],c=Math.cos(a),s=Math.sin(a),k=2*state[5]*Math.tan(camera.fov*PI/360)/innerHeight
  dy/=Math.sin(state[4])
  state[0]=clamp(state[0]-k*(dx*c+dy*s),-66,66)
- state[2]=clamp(state[2]-k*(dy*c-dx*s),-54,40)
+ state[2]=clamp(state[2]-k*(dy*c-dx*s),-83,69)
 }
 canvas.oncontextmenu=e=>e.preventDefault()
 canvas.ondblclick=()=>modeTo(0)

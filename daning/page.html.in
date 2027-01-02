@@ -243,11 +243,28 @@ body:not(.live) #ui *{pointer-events:none}
 #gallery .caption button{color:#ffda8c}
 #gallery .choices{padding-bottom:max(12px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(4,auto);text-align:center}
 #gallery .choices label{font-size:13px;padding:6px 10px}
-@media(min-width:680px){#gallery .choices{grid-template-columns:repeat(8,auto)}#gallery .choices label:nth-child(n+17){grid-column:span 2}}
-@media(min-width:1410px){#gallery .choices{grid-template-columns:repeat(20,auto)}#gallery .choices label:nth-child(n+17){grid-column:span 1}#gallery .choices label:nth-child(4n+1){margin-left:9px}}
+@media(min-width:680px){#gallery .choices{grid-template-columns:repeat(8,auto)}#gallery .choices label{padding-inline:7px}}
+@media(min-width:1050px){#gallery .choices{grid-template-columns:repeat(12,auto)}#gallery .choices label:nth-child(4n+1){margin-left:9px}}
+@media(min-width:1720px){#gallery .choices{grid-template-columns:repeat(24,auto)}}
 @media(max-width:380px){#gallery .choices label{padding:5px;font-size:11px}}
 @media(max-width:620px),(max-height:500px){#gallery label,#gallery button{font-size:12px;padding:5px 9px}#gallery .caption{font-size:12px}#gallery .choices{gap:4px;padding:6px}}
 /*GALLERY_RULES*/
+#northUp{border:0}#northUp:hover{box-shadow:0 0 0 1px #f3cd80}
+#ruler{position:absolute;right:2.55%;top:calc(3.1% + 96px);font:12px/20px "Microsoft YaHei",sans-serif;text-align:center;color:#ffefcd;white-space:nowrap;text-shadow:0 1px 3px #120b02}
+#ruler:after{content:"";display:block;border:solid #ffefcd;border-width:0 1px 2px;height:5px;filter:drop-shadow(0 1px 1px #130c05)}
+@media(max-width:745px){#ruler{top:calc(3.1% + 130px);font-size:10px}}
+@media(max-height:610px){#ruler{display:none}}
+#credit{position:absolute;bottom:3px;right:9px;color:#ffefd4;font:10px/1.4 Arial,sans-serif;text-decoration:none;pointer-events:auto;text-shadow:0 1px 4px #000}
+#legend{position:absolute;right:2%;top:28%;padding:13px 15px;line-height:2.1;font-size:13px;letter-spacing:1px;border-radius:14px}
+#legend i{width:21px;height:3px;vertical-align:middle;display:inline-block;background:#ffc262;margin-right:9px}
+#legend .rail{background:#f95454}#legend .elevated{background:#62dbff}#legend .tunnel{height:0;border-top:2px dashed #ffd689;background:none}
+@media(max-width:680px){#legend{font-size:10px;top:22%;padding:5px 8px}#credit{font-size:9px;bottom:0}}
+@media(max-width:680px) and (min-height:501px){
+ #legend{top:clamp(154px,22vh,188px);left:50%;right:auto;transform:translateX(-50%);white-space:nowrap;line-height:1.45;padding:6px 12px}
+ #legend br{display:none}#legend i{width:13px;margin:0 6px 0 10px}#legend i:first-child{margin-left:0}
+ #ruler{top:calc(3.1% + 92px);right:auto;left:4%}
+ #pins button{font-size:11px;background:#1d19148c}
+}
 </style></head>
 <body>
 <!--GALLERY-->
@@ -255,13 +272,17 @@ body:not(.live) #ui *{pointer-events:none}
 <div id="ui">
 <header><!--BRAND--><h1>SHANGHAI</h1><div>上海 · 大宁沙盘</div></header>
 <div id="compass">
+ <button id="northUp" title="转向正北并俯瞰当前位置" aria-label="转向正北并俯瞰当前位置">
  <svg viewBox="0 0 40 40" aria-hidden="true">
   <circle cx="20" cy="20" r="19" stroke="#fff1cb99" fill="#1815129c" stroke-width="1"/>
   <g id="needle" stroke="none"><path fill="#ffcd78" d="M20 10L25 24L20 21L15 24Z"/><path fill="#fff7dc" d="M20 22L24 25L20 34L16 25Z"/><path stroke="#ffdd9a" stroke-width="1.15" d="M18 9V4L22 9V4"/></g>
- </svg>
+ </svg></button>
  <div><span id="viewBearing"></span><span id="sunBearing"></span></div>
 </div>
+<div id="ruler" hidden></div>
 <div id="pins"></div>
+<div id="legend" class="glass" hidden><i></i>城市主路<br><i class="elevated"></i>高架道路<br><i class="tunnel"></i>地下通道<br><i class="rail"></i>地铁 1 号线</div>
+<a id="credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者 · ODbL</a>
 <div id="top">
  <div id="seasons" class="glass" role="group" aria-label="四季">
   <button id="spring" title="春樱" aria-keyshortcuts="1" data-icon="blossom"><b>春<span>樱</span></b></button>
@@ -312,12 +333,13 @@ body:not(.live) #ui *{pointer-events:none}
   <div><strong>城市动态</strong><button id="master">全部暂停</button></div>
   <div><span data-icon="car">路口车流</span><button data-view="10" aria-label="近看信号灯与车流">近看</button><button id="traffic" aria-label="路口车流与信号灯" aria-pressed="false"></button></div>
   <div><span data-icon="walk">漫步行人</span><button data-view="13" aria-label="近看桥上行人">近看</button><button id="walkers" aria-label="漫步行人" aria-pressed="false"></button></div>
+  <div><span data-icon="run"><span id="runnerCaption">公园慢跑</span></span><button id="runnerView" data-view="25" aria-label="近看公园慢跑者">近看</button><button id="runners" aria-label="公园慢跑" aria-pressed="false"></button></div>
   <div><span data-icon="waves">湖面水鸟</span><button data-view="11" aria-label="近看水鸟和波纹">近看</button><button id="waves" aria-label="湖面水鸟和波纹" aria-pressed="false"></button></div>
    <div><span data-icon="gull"><span id="birdCaption">湖上飞鸟</span></span><button id="birdView" data-view="12" aria-label="近看飞鸟">近看</button><button id="birds" aria-label="湖上飞鸟" aria-pressed="false"></button></div>
  </div>
  <button id="showStill">轻量预览</button>
 </div>
-<div id="help" class="glass">点日出或日落，镜头转向太阳<br>拖动时间轴保留当前视角<br>底部 ▶ 播放一天 · 1× 为 60 秒<br>四季采用上海代表日的估算时刻<br>数字键 1–4 换季 · 顶部 ▶ 轮播四季<br>左键旋转 · 右键平移 · 滚轮缩放<br>单指旋转 · 双指缩放和平移<br>双击复位 · H 键隐藏界面<br>地标间距及街区经过艺术化处理</div>
+<div id="help" class="glass">点日出或日落，镜头转向太阳<br>拖动时间轴保留当前视角<br>底部 ▶ 播放一天 · 1× 为 60 秒<br>四季采用上海代表日的估算时刻<br>数字键 1–4 换季 · 顶部 ▶ 轮播四季<br>点击指南针朝北俯瞰 · 比例尺以画面中心为准<br>左键旋转 · 右键平移 · 滚轮缩放<br>单指旋转 · 双指缩放和平移<br>双击复位 · H 键隐藏界面<br>地形据公开地图简化 · 建筑为示意</div>
 <section id="musicPanel" class="glass" hidden aria-label="四季音乐">
  <div id="musicHead"><strong>四季音乐</strong><button id="musicFollow" aria-pressed="true">随季节切换</button></div>
  <div id="musicList" role="group" aria-label="曲目"></div>

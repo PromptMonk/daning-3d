@@ -16,8 +16,8 @@ for(const doc of [html,lite]){
  const logos=[...doc.matchAll(/class="brand"[^>]+src="data:image\/png;base64,([^"]+)"/g)]
  assert.equal(logos.length,doc===html?2:1)
  for(const [,png] of logos)assert.ok(Buffer.from(png,'base64').equals(fs.readFileSync('brand.png')))
- const ids=Array.from(doc.matchAll(/name="scene" id="snap-(\w+)"/g),m=>m[1])
- assert.deepEqual(ids,['springRise','view','springSet','night','summerRise','summer','summerSet','summerNight','autumnRise','autumn','autumnSet','autumnNight','winterRise','winter','winterSet','winterNight','lake','circus','mall','places'])
+ const ids=Array.from(doc.matchAll(/name="scene" id="snap-([\w-]+)"/g),m=>m[1])
+ assert.deepEqual(ids,['springRise','view','springSet','night','summerRise','summer','summerSet','summerNight','autumnRise','autumn','autumnSet','autumnNight','winterRise','winter','winterSet','winterNight','lake','circus','mall','places','housing','shops','expressway','expressway-night'])
  assert(doc.includes('id="snap-view" autocomplete="off" checked'))
  for(let id of ids){
   assert(doc.includes('for="snap-'+id+'"'))
@@ -28,7 +28,7 @@ for(const doc of [html,lite]){
 }
 const scripts=Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g),m=>new vm.Script(m[1]))
 assert.equal(scripts.length,3)
-console.log('Both entry files match. Full and lite galleries each contain all twenty views.')
+console.log('Both entry files match. Full and lite galleries each contain all 24 views.')
 function env(){
  const classes=new Set(),nodes={}
  function element(id){

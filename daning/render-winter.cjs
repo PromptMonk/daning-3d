@@ -10,8 +10,32 @@ const fixture=source('boot.js')+'\n;window.daning.start(function(){\n'+modules+`
 window.sceneTest={light,go,modeTo,jumpTo,clock:()=>({minutes,solar,playing}),phase:()=>phase.value,elapsed:()=>elapsed.value,readStill:pixels=>renderer.readRenderTargetPixels(still,0,0,still.width,still.height,pixels),state:()=>[season.value,night.value,...state],ready:()=>!queued&&!tween}
 window.sceneTest.direction=()=>({sun:bearing(solarRay),lighting:bearing(sunDir.value),camera:bearing(camera.getWorldDirection(V())),screen:skySun.value.toArray()})
 window.sceneTest.motion=()=>({...cityMotion.clocks})
+window.sceneTest.detail=()=>({roads:roads.visible,trim:closeDetails.filter(m=>m.visible).length,index})
 window.sceneTest.population=()=>({...cityMotion.population})
+window.sceneTest.geography=()=>{
+ const paths=walks.slice(0,4).map(([,w,c])=>c.getSpacedPoints(200).filter(p=>isOpenWater(p.x,p.z)).map(p=>[p.x,p.z].map(Math.round)))
+ const offIsland=roosts.filter(p=>!onIsland(p.x,p.z))
+ const visitors=shoreVisitors.filter(p=>isOpenWater(p.x,p.z))
+ const crossings=streets.map(({p,half})=>bank.filter(v=>inStroke(p,2*half,v.x,v.z)).length)
+ const laps=cityMotion.tracks.map(({lap,locate})=>{
+  const water=[]
+  for(let s=0;s<lap;s+=.05)locate(s,1,(x,y,z)=>{if(isOpenWater(x,z))water.push([x,z])})
+  return water.length
+ })
+ // The T entrances must not carry curb pixels into the through lanes.
+ const intrusions=[]
+ for(const {name,p,dir,setback} of sideStreets.joins){
+  for(let d=0;d<setback;d+=.075)for(let offset=-1.35;offset<=1.35;offset+=.085){
+   const [x,z]=shift(p,dir,d,offset)
+   if(!nearStreet(x,z,-.42))continue
+   const [r,g,b]=ctx.getImageData((x+72)*scale,(z+87)*scale,1,1).data
+   if(b>133&&r>b+26&&g<b+46)intrusions.push(name)
+  }
+ }
+ return {paths,offIsland,visitors,crossings,laps,joins:sideStreets.joins.length,intrusions:[...new Set(intrusions)]}
+}
 window.sceneTest.trafficAt=t=>{cityMotion.clocks.traffic=t;cityMotion.update();drawWeather()}
+window.sceneTest.jogAt=t=>{cityMotion.clocks.runners=t;cityMotion.clocks.walkers=t;cityMotion.update();drawWeather()}
 window.sceneTest.sample=t=>{
  for(const id of layers)cityMotion.clocks[id]=t
  phase.value=t;cityMotion.update()
@@ -92,16 +116,28 @@ async function comparison(browser,filename,cards){
     await click('night')
     assert.equal(await page.locator('#birdCaption').textContent(),'夜宿鸟巢')
     assert.equal(await page.locator('#birdView').getAttribute('data-view'),'14')
+    const pins=page.locator('#pins button')
+    for(const [mode,name] of [['地标','住宅街区'],['交通','南北高架路']]){
+     await page.locator('aside button').filter({hasText:mode}).click()
+     const pin=pins.filter({hasText:name})
+     await pin.click()
+     await pin.waitFor({state:'hidden'})
+     assert.ok(await page.locator('#legend').isHidden())
+     assert.ok(await page.locator('body.live #model').isVisible())
+    }
+    await click('reset');await next()
     if(!safe){
-     const layers=['traffic','walkers','waves','birds']
+     const layers=['traffic','walkers','runners','waves','birds']
      const flags=()=>page.evaluate(ids=>ids.map(id=>document.getElementById(id).getAttribute('aria-pressed')),layers)
      assert.deepEqual(await flags(),layers.map(()=>'true'))
      await page.locator('#motion').click()
      await page.locator('#walkers').click()
+     await page.locator('#runners').click()
      await page.locator('#master').click()
      assert.deepEqual(await flags(),layers.map(()=>'false'))
      await page.locator('#master').click()
-     assert.deepEqual(await flags(),['true','false','true','true'])
+     assert.deepEqual(await flags(),['true','false','false','true','true'])
+     await click('runners')
      await click('walkers');await page.keyboard.press('Escape')
      await click('drift')
      await click('musicToggle')
@@ -158,6 +194,11 @@ async function comparison(browser,filename,cards){
    await lite.locator('label[for="snap-winterSet"]').click()
    await lite.locator('#image-snap-winterSet').waitFor({state:'visible'})
    await lite.waitForFunction(()=>document.getElementById('image-snap-winterSet').naturalWidth>0)
+   for(const id of ['housing','shops','expressway','expressway-night']){
+    await lite.locator('label[for="snap-'+id+'"]').click()
+    await lite.locator('#image-snap-'+id).waitFor({state:'visible'})
+    await lite.waitForFunction(name=>document.getElementById('image-snap-'+name).naturalWidth>0,id)
+   }
    await lite.close()
    console.log('No-script lite gallery passed')
    assert.deepEqual(errors,[])
@@ -172,13 +213,20 @@ async function comparison(browser,filename,cards){
   const settle=()=>p.waitForFunction(()=>window.sceneTest?.ready()&&document.body.classList.contains('live'),null,{timeout:30000})
   await settle()
   if(process.argv.includes('--preview')){
-   await require('./motion-preview.cjs')(p,settle,true)
-   await require('./motion-preview.cjs')(p,settle)
+   for(const name of ['expressway','traffic','jogging','motion'])await require('./motion-preview.cjs')(p,settle,name)
    assert.deepEqual(errors,[])
    return
   }
   const state=()=>p.evaluate(()=>sceneTest.state())
   const initial=await state()
+  const geo=await p.evaluate(()=>sceneTest.geography())
+  assert.equal(geo.joins,5)
+  assert.deepEqual(geo.intrusions,[],'Sidewalk enters through lane')
+  assert.deepEqual(geo.laps,[0,0,0],'Both sides of the running paths must stay on land')
+  assert.deepEqual(geo.paths,[[],[],[],[]],'Pedestrian routes must stay on land')
+  assert.deepEqual(geo.offIsland,[],'Roosts should be on islands')
+  assert.deepEqual(geo.visitors,[],'Shore visitors must stay on land')
+  assert.ok(geo.crossings.every(n=>n===0),'Surface roads should not cross the lake')
   const before=await p.evaluate(()=>document.getElementById('model').toDataURL('image/jpeg',.9))
   const timeLabels={}
   async function render(name){
@@ -191,6 +239,49 @@ async function comparison(browser,filename,cards){
    console.log(name,bytes.length,timeLabels[name])
   }
   const click=id=>p.evaluate(id=>document.getElementById(id).click(),id)
+  async function streetDetails(){
+   await click('spring');await click('day')
+   for(const [id,name] of [[24,'housing'],[21,'shops'],[23,'expressway']]){
+    await p.evaluate(n=>sceneTest.go(n),id)
+    await render(name)
+    if(id===21)continue
+    await click('night');await render(name+'-night')
+    await click('day');await settle()
+   }
+   await p.evaluate(()=>sceneTest.go(0));await settle()
+   await comparison(browser,'building-details.jpg',[['housing','住宅街区','Homes','#ffdc8c'],['shops','临街商铺','Shops','#a8e7d2'],['expressway','高架标线','Day','#ffdc8c'],['expressway-night','夜间照明','Night','#b8e7fb']])
+  }
+  async function streetLife(){
+   await p.evaluate(()=>{sceneTest.rewind();sceneTest.go(25)})
+   await render('jogging')
+   await p.evaluate(()=>sceneTest.go(-1,[28,0,-30,Math.PI/2,1.35,24]))
+   await render('branch-street')
+   await p.evaluate(()=>sceneTest.go(-1,[32,.4,44,Math.PI/2,1.2,27]))
+   await render('tunnel-street')
+   await p.evaluate(()=>sceneTest.go(0));await settle()
+   await comparison(browser,'street-life.jpg',[['expressway','南北高架','Traffic','#ffdc8c'],['jogging','公园慢跑','Jogging','#a8e7d2'],['branch-street','大宁路口','Junction','#ffdc8c'],['tunnel-street','万荣路地道','Tunnel','#b8e7fb']])
+  }
+  if(process.argv.includes('--junctions')){
+   await p.evaluate(()=>sceneTest.go(23))
+   await render('expressway')
+   await streetLife()
+   assert.deepEqual(errors,[])
+   return
+  }
+  if(process.argv.includes('--details')){
+   await streetDetails()
+   for(const width of [1440,390]){
+    await p.setViewportSize({width,height:width===390?844:810})
+    for(const mode of [1,2]){
+     await p.evaluate(m=>sceneTest.modeTo(m),mode);await settle()
+     console.log(width,mode,await p.locator('#pins button:visible').allTextContents())
+     const file=(mode===1?'district':'transport')+(width===390?'-mobile':'-ui')
+     await p.screenshot({path:file+'.jpg',quality:94})
+    }
+   }
+   assert.deepEqual(errors,[])
+   return
+  }
   const population=()=>p.evaluate(()=>sceneTest.population())
   for(const [i,id] of ['spring','summer','autumn','winter'].entries()){
    await click(id)
@@ -201,6 +292,14 @@ async function comparison(browser,filename,cards){
    const day=await population()
    assert.equal(day.airborne,9)
    assert.equal(day.walking,92)
+   assert.equal(day.running,6)
+   if(id==='summer'){
+    const noon=await p.evaluate(()=>document.getElementById('model').toDataURL('image/jpeg',.91))
+    await click('drift')
+    await p.waitForFunction(()=>sceneTest.elapsed()>.18)
+    assert.ok(noon!==await p.evaluate(()=>document.getElementById('model').toDataURL('image/jpeg',.91)),'Keep daylight fireflies available')
+    await click('drift');await settle()
+   }
    assert.ok(day.shore>10)
    if(i===0||i===3)await p.screenshot({path:(i?'winter':'overview')+'-ui.jpg',quality:94})
    const clock=()=>p.evaluate(()=>sceneTest.clock())
@@ -230,6 +329,7 @@ async function comparison(browser,filename,cards){
    await render(i?id+'Night':'night')
    const night=await population()
    assert.equal(night.airborne,0)
+   assert.equal(night.running,1)
    for(const group of ['walking','shore'])assert.ok(night[group]>0&&night[group]<day[group]*.33)
    console.log(id,'park at noon / 21:00',day,night)
    assert.deepEqual(await state(),[i,1,...initial.slice(2)])
@@ -268,6 +368,8 @@ async function comparison(browser,filename,cards){
   await manualTime(0)
   const late=await population()
   assert.equal(late.airborne,0)
+  assert.equal(late.running,0)
+  assert.ok(await p.locator('#runnerView').isHidden())
   assert.ok(late.walking>0&&late.walking+late.shore<9)
   const midnight=await p.evaluate(()=>document.getElementById('model').toDataURL('image/jpeg',.9))
   await manualTime(1440)
@@ -281,6 +383,42 @@ async function comparison(browser,filename,cards){
    await click(['summer','spring','autumn','spring'][i])
    await p.evaluate(n=>sceneTest.go(n),i===3?8:i+1)
    await render(name)
+   if(name==='places'){
+    await p.evaluate(()=>sceneTest.modeTo(1));await settle()
+    await p.screenshot({path:'district-ui.jpg',quality:94})
+    await p.locator('#pins button').filter({hasText:'住宅街区'}).click();await settle()
+    assert.deepEqual(await p.evaluate(()=>sceneTest.detail()),{roads:false,trim:2,index:24})
+    await p.evaluate(()=>sceneTest.modeTo(2));await settle()
+    await p.screenshot({path:'transport-ui.jpg',quality:94})
+    assert.equal(await p.locator('#pins button:visible').count(),7)
+    assert.ok(await p.locator('#legend').isVisible())
+    assert.deepEqual(await p.evaluate(()=>sceneTest.detail()),{roads:true,trim:0,index:9})
+    await p.locator('#pins button').filter({hasText:'南北高架路'}).click();await settle()
+    assert.deepEqual(await p.evaluate(()=>sceneTest.detail()),{roads:false,trim:2,index:23})
+    assert.ok(await p.locator('#legend').isHidden())
+    await click('winter');await render('expressway-winter')
+    await click('spring');await settle()
+    await p.evaluate(()=>sceneTest.modeTo(2));await settle()
+    await p.getByText('上海马戏城站',{exact:true}).click();await settle()
+    await click('northUp');await settle()
+    assert.ok(Math.cos((await p.evaluate(()=>sceneTest.direction())).camera*Math.PI/180)>.9999)
+    assert.ok(await p.locator('#ruler').isVisible())
+    await click('plus');await settle()
+    assert.ok((await p.locator('#ruler').innerText()).includes('米'))
+    await p.setViewportSize({width:390,height:844})
+    await p.evaluate(()=>sceneTest.modeTo(1));await settle()
+    await p.locator('#pins button').filter({hasText:'住宅街区'}).waitFor({state:'visible'})
+    await p.screenshot({path:'district-mobile.jpg',quality:94})
+    await p.evaluate(()=>sceneTest.modeTo(2));await settle()
+    await p.waitForFunction(()=>document.getElementById('model').width===390)
+    await p.screenshot({path:'transport-mobile.jpg',quality:94})
+    console.log('Mobile',await state(),await p.locator('#pins button:visible').allTextContents())
+    assert.equal(await p.locator('#pins button:visible').count(),7,'Mobile should show every road and station')
+    await p.setViewportSize({width:1440,height:810})
+    await p.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done(true)))))
+    await settle()
+    await p.evaluate(()=>sceneTest.modeTo(0));await settle()
+   }
    if(name==='lake'){
     await p.evaluate(()=>{
      const canvas=document.getElementById('model')
@@ -347,7 +485,9 @@ async function comparison(browser,filename,cards){
   assert.deepEqual(await population(),noon)
   assert.equal(await p.locator('#birdView').getAttribute('data-view'),'12')
   console.log('Park at dawn, dusk, midnight',dawn,dusk,late)
-  const layers=['traffic','walkers','waves','birds']
+  await streetDetails()
+  await streetLife()
+  const layers=['traffic','walkers','runners','waves','birds']
   for(const [idx,id] of layers.entries()){
    await click('motion')
    await p.locator('[data-view]').nth(idx).click()

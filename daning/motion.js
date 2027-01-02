@@ -24,7 +24,8 @@ const cityMotion=(()=>{
  varying vec2 local;
  ${code}
  void main(){
-  if(abs(w.x)>71.95)discard;
+  if(w.y>2.7&&ink.a>=0.&&distance(cameraPosition,w)<5.)discard;
+  if(abs(w.x)>71.95||abs(w.z+7.)>79.95||w.y< -1.)discard;
   if(overlay>.5 && gl_FragCoord.z>texture2D(cityDepth,gl_FragCoord.xy/viewport).x+.0000006)discard;
   if(ink.a<0.){
    float alpha=1.-smoothstep(.13,1.,length(local));
@@ -105,13 +106,13 @@ const cityMotion=(()=>{
   put(spots,light?0xffdc90:0x201917,x,y,0,w,.01,d,0,0,light?-2:-1)
  }
  const rand=randomStream(1888182043)
- const vehicles=createTraffic(randomStream(914317))
+ const vehicles=createTraffic()
  // Keep other actors independent of fleet size.
  for(const [i,car] of vehicles.cars.entries()){
   car.color=car.bus?0x43928f:car.taxi?0xffb933:trafficColors[i%trafficColors.length]
  }
- const lamps=batch(new T.SphereGeometry(1,12,8),36)
- const auras=batch(new T.PlaneGeometry().rotateY(-PI/2),12,soft)
+ const lamps=batch(new T.SphereGeometry(1,12,8),48)
+ const auras=batch(new T.PlaneGeometry().rotateY(-PI/2),16,soft)
  const signalColors=[0xff3025,0xffb517,0x1dff87]
  function signals(t){
   for(const arm of streetPlan.approaches){
@@ -158,9 +159,9 @@ const cityMotion=(()=>{
 
  // Connect the outbound and inbound sides of a footpath with two half circles.
  const walkers=[]
- function footpath(chain,count,speed,bridge=false,from=0,to=1){
-  const length=chain.getLength()*(to-from),r=.203,lap=2*(length+PI*r)
-  function locate(distance,size){
+ function outAndBack(chain,r,from,to,bridge=false){
+  const length=chain.getLength()*(to-from),lap=2*(length+PI*r)
+  function locate(distance,size,place=pose){
    const half=distance%lap>=lap/2
    const pos=distance%(lap/2),turn=Math.max(0,(pos-length)/r)
    const u=Math.min(1,pos/length)
@@ -169,27 +170,102 @@ const cityMotion=(()=>{
    const yaw=-Math.atan2(dir.z,dir.x)+(half?PI:0)
    const x=p.x+r*Math.sin(yaw+turn),z=p.z+r*Math.cos(yaw+turn)
    let y=.016
-   if(bridge){
-    const dx=x-clamp(Math.round((x+2)/9),-1,1)*9+2
-    y+=.64+1.2*Math.max(0,1-(dx/4.5)**2)
-   }
-   pose(x,y,z,yaw+turn,size)
+   if(bridge)y+=archHeight(fraction)
+   place(x,y,z,yaw+turn,size)
   }
+  return {locate,lap}
+ }
+ function footpath(chain,count,speed,bridge=false,from=0,to=1){
+  // On shared paths pedestrians keep to the edges, leaving the middle free.
+  const r=(bridge||chain===walks[0][2]) ? .203 : .44
+  const {locate,lap}=outAndBack(chain,r,from,to,bridge)
   for(let i=0;i<count;i++){
    const coat=[0xcf4c28,0x266670,ivory,0x364966,0xf4b740,0xa34657,0x82acaf][Math.floor(rand()*7)]
    walkers.push({locate,coat,size:.88+rand()*.24,speed,start:lap*(i+.74*rand())/count,step:rand()*TAU})
   }
  }
- footpath(walks[1][2],27,.57,false,.26,.86)
- footpath(walks[2][2],6,.52)
- footpath(walks[6][2],14,.61)
- footpath(curve([[-16.55,-8],[13.55,-8]]),17,.48,true)
- footpath(curve([[-43,32.42],[46,32.42]]),28,.68)
+ footpath(walks[1][2],24,.57,false,.03,.96)
+ footpath(walks[2][2],14,.52)
+ footpath(walks[3][2],14,.61)
+ footpath(bridgeRoute,12,.48,true)
+ footpath(walks[0][2],28,.6)
+ // Two narrow running lines inside the pedestrian lanes. Turn back before
+ // the ends of the three park paths, away from the causeway and stairs.
+ const tracks=[2,1,3].map(i=>outAndBack(walks[i][2],.15,.063,.937))
+ const runners=[
+  [0,.172,1.47,1.04,0xe9572e,0xfbf4e9],
+  [1,.286,1.29,.96,0x088689,0xffca43],
+  [2,.622,1.51,1.02,0x464f9a,0xffede3],
+  [0,.151,1.42,.97,0x1f689c,0xfada59],
+  [1,.735,1.58,1.05,0xf3c337,0x234c52],
+  [2,.304,1.34,.95,0xbe3654,0xffeccc]
+ ].map(([id,at,speed,size,shirt,accent],i)=>{
+  const {locate,lap}=tracks[id]
+  return {locate,start:at*lap,speed,size,shirt,accent,phase:i*.29}
+ })
+ function runnerView(){
+  const {locate,start,speed,size}=runners[0]
+  let result
+  locate(start+clocks.runners*speed,size,(x,y,z,a)=>{
+   const u=x+.68*Math.cos(a),v=z-.68*Math.sin(a)
+   // Choose a clear side of the path just once when the close-up is requested.
+   // Keeping the camera still lets the normal cached background stay in use.
+   const nearby=orchard.filter(t=>Math.hypot(t.x-u,t.z-v)<6)
+   for(const [angle,pitch] of [[a+.32,.56],[a+PI-.32,.6],[a+.55,.96],[a-.55,1.22]]){
+    result=[u,y+.39,v,angle,pitch,10.3]
+    const sn=Math.sin(angle),cs=Math.cos(angle)
+    const occluded=nearby.some(t=>{
+     const dx=t.x-u,dz=t.z-v,along=dx*sn+dz*cs
+     return along>0&&Math.abs(dx*cs-dz*sn)<.95*t.s+.55&&along*Math.tan(pitch)<2.78*t.s
+    })
+    if(!occluded)break
+   }
+  })
+  return result
+ }
+ function limb(c,x,y,u,v,z,w){
+  const dx=u-x,dy=v-y
+  put(blocks,c,(x+u)*.5,(y+v)*.5,z,w,Math.hypot(dx,dy)+.016,w,0,Math.atan2(-dx,dy))
+ }
+ function jog(t){
+  for(let i=0;i<population.running;i++){
+   const {locate,start,speed,size,shirt,accent,phase}=runners[i]
+   locate(start+speed*t,size)
+   const cycle=(phase+t*speed/(size*1.06))%1
+   const hip=.293-.033*Math.cos(2*TAU*(cycle-.16))
+   const skin=0xe8ac7e,pants=0x243245
+   contact(0,.006,.52,.3)
+   put(blocks,pants,0,hip,0,.133,.081,.158)
+   put(blocks,shirt,.03,hip+.137,0,.146,.223,.179,0,-.22)
+   put(blocks,accent,.026,hip+.098,0,.153,.022,.183,0,-.22)
+   put(round,skin,.09,hip+.315,0,.078,.093,.076)
+   put(round,accent,.083,hip+.371,0,.088,.056,.082)
+   put(blocks,accent,.159,hip+.367,0,.106,.018,.121,0,-.1)
+   for(const side of [-1,1]){
+    const f=(cycle+(side<0 ? .5 : 0))%1,q=Math.max(0,(f-.32)/.68)
+    // The shoe stays planted for the stance phase, then lifts behind the hip.
+    const fx=f<.32?(.16-f)*1.06:.17*(2*smooth(.1,.9,q)-1)-.081*Math.sin(TAU*q)
+    const fy=.034+.162*Math.sin(PI*q)*(1+.45*Math.cos(PI*q))
+    const dz=.047*side,dy=fy-hip
+    // Bend the knee forward while keeping thigh and shin lengths equal.
+    const bend=Math.sqrt(Math.max(0,.175**2/(fx*fx+dy*dy)-.25))
+    const kx=fx*.5-dy*bend,ky=hip+dy*.5+fx*bend
+    limb(pants,0,hip,kx,ky,dz,.073)
+    limb(skin,kx,ky,fx,fy,dz,.055)
+    put(blocks,accent,fx+.019,fy,dz,.135,.053,.071,0,-.36*Math.sin(PI*q))
+    put(blocks,white,fx+.023,fy-.02,dz,.133,.018,.074)
+    const swing=Math.cos(TAU*(f+.09))
+    const ex=.035-.103*swing,ey=hip+.112+.018*swing*swing
+    limb(shirt,.057,hip+.22,ex,ey,.11*side,.058)
+    limb(skin,ex,ey,ex+.111,ey+.038-.077*swing,.11*side,.048)
+   }
+  }
+ }
  // Stagger arrival and departure across all paths, without changing identities
  // when the clock is scrubbed backwards or the animation layer is paused.
  const visitors=[...walkers,...shoreVisitors]
  for(const [i,v] of visitors.entries())v.threshold=(.28+i*.61803398875)%1
- const population={walking:0,shore:0,airborne:0}
+ const population={walking:0,shore:0,airborne:0,running:0}
  let density=1,dayMargin=720,returning=false
  function setTime(m,{rise,set,noon}){
   const morning=smooth(rise-40,rise+130,m)
@@ -197,6 +273,10 @@ const cityMotion=(()=>{
   const late=smooth(1260,1410,m)
   const fraction=.04+.96*morning*(1-.79*evening)*(1-late)
   const margin=clamp(Math.min(m-rise,set-m),0,60)
+  const active=smooth(rise-16,rise+64,m)*(1-.82*smooth(set-30,set+88,m))*(1-smooth(1260,1365,m))
+  const count=Math.round(active*runners.length)
+  if(count!==population.running)painted=false
+  population.running=count
   // Changing the visible set also changes instance indices and their colours.
   if(fraction!==density||margin!==dayMargin||returning!==(m>noon))painted=false
   density=fraction
@@ -237,8 +317,8 @@ const cityMotion=(()=>{
   for(let i=0;i<4;i++){
    const second=i>1,sign=second?-1:1,small=i%2===1
    const a=(second?1.15:2.51)+sign*(t*(second?.136:.121)-(small?.376:0))
-   const rx=second?4.48:4.55,rz=second?3.16:4.42
-   const x=(second?7.9:-4.07)+rx*Math.cos(a),z=(second?4.48:5.1)+rz*Math.sin(a)
+   const rx=second?2.02:2.85,rz=second?1.42:2.52
+   const x=(second?-.4:-9.02)+rx*Math.cos(a),z=(second?14.38:19.87)+rz*Math.sin(a)
    const heading=headings.value[i].set(-sign*rx*Math.sin(a),sign*rz*Math.cos(a)).normalize()
    ripples.value[i].set(x,z)
    pose(x,.079,z,-Math.atan2(heading.y,heading.x),small?.87:1.16)
@@ -275,9 +355,9 @@ const cityMotion=(()=>{
    const first=i<5,k=first?i:i-5,side=k%2?1:-1
    const row=Math.ceil(k/2),dir=first?-1:1
    const angle=(first?.86:4.5)+dir*(t*(first?.225:.254)-row*.147-.016*k)
-   const rx=(first?15:10.8)+side*row*1.51,rz=(first?7.6:6.1)+side*row*1.04
-   const x=(first?-4.8:5.3)+rx*Math.cos(angle),z=3.7+rz*Math.sin(angle)
-   const y=(first?3.83+2.15*smooth(10,16,-x):9.5)+.69*Math.sin(angle*2+i*.54)+.24*k
+   const rx=(first?8.6:7.4)+side*row*1.14,rz=(first?6.6:7.2)+side*row*.85
+   const x=(first?-4:1.3)+rx*Math.cos(angle),z=17.7+rz*Math.sin(angle)
+   const y=(first?4.82+1.2*smooth(4,9,-x):9.5)+.69*Math.sin(angle*2+i*.54)+.24*k
    let yaw=-Math.atan2(dir*rz*Math.cos(angle),-dir*rx*Math.sin(angle))
    if(air<1){
     const approach=-Math.atan2(z-home.z,x-home.x)+(returning?PI:0)
@@ -308,12 +388,13 @@ const cityMotion=(()=>{
    }
   }
  }
- const clocks={traffic:0,walkers:0,waves:0,birds:0}
+ const clocks={traffic:0,walkers:0,runners:0,waves:0,birds:0}
  function update(){
   for(const b of batches)b.index=0
   traffic(clocks.traffic)
   lamps.colors.needsUpdate=auras.colors.needsUpdate=true
   stroll(clocks.walkers)
+  jog(clocks.runners)
   swim(clocks.waves)
   flight(clocks.birds)
   for(const b of batches){
@@ -336,6 +417,6 @@ const cityMotion=(()=>{
   }finally{renderer.autoClear=true}
  }
  update()
- return {clocks,update,draw,setTime,population,get roosting(){return dayMargin===0}}
+ return {clocks,update,draw,setTime,population,runnerView,tracks,get roosting(){return dayMargin===0}}
 })()
 const drawActors=cityMotion.draw

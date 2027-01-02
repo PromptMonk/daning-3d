@@ -1,8 +1,8 @@
 const gold=0xffd487,ivory=0xffefd0,white=0xfff8e7,brown=0x5c4931,brass=0xac7a3d
 const tex=document.createElement('canvas'),scale=20
-tex.width=144*scale;tex.height=102*scale
+tex.width=144*scale;tex.height=160*scale
 const ctx=tex.getContext('2d',{willReadFrequently:true})
-ctx.scale(scale,scale);ctx.translate(72,58)
+ctx.scale(scale,scale);ctx.translate(72,87)
 function rect(x,z,w,d,c){ctx.fillStyle=c;ctx.fillRect(x-w/2,z-d/2,w,d)}
 function ellipse(x,z,a,b,c,rot=0){
  ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,z,a,b,rot,0,TAU);ctx.fill()
@@ -23,54 +23,36 @@ function pathOf(chain){
  return path
 }
 function path(points,w,c){let p=pathOf(curve(points));line(p,w,c);return p}
-function inStroke(p,w,x,z){ctx.lineWidth=w;return ctx.isPointInStroke(p,(x+72)*scale,(z+58)*scale)}
-function inPath(p,x,z){return ctx.isPointInPath(p,(x+72)*scale,(z+58)*scale)}
-rect(0,-7,144,102,'#b1a18a')
-rect(-5,6,77,51,'#829047')
-rect(-5,16,90,32,'#829047')
-rect(-28,-18,27,19,'#768746')
-for(let i=0;i<2500;i++){
- const x=rng()*80-44,z=rng()*47-16
+function inStroke(p,w,x,z){ctx.lineWidth=w;return ctx.isPointInStroke(p,(x+72)*scale,(z+87)*scale)}
+function inPath(p,x,z){return ctx.isPointInPath(p,(x+72)*scale,(z+87)*scale)}
+// Project the same survey points into the ground texture, mesh and picking masks.
+function polygon(list){
+ const path=new Path2D()
+ list.forEach(p=>path.lineTo(...site(p)));path.closePath()
+ return path
+}
+function paint(path,color){ctx.fillStyle=color;ctx.fill(path)}
+function route(points){
+ const p=new Path2D()
+ points.forEach(q=>p.lineTo(...q))
+ return p
+}
+const parkBoundary=polygon(geography.park),beach=polygon(geography.sand)
+const plot=polygon(geography.mall),circusAt=site([0,7]),mallAt=site([203,24])
+const trafficColors=[ivory,0xe8ded4,0x8c918b,0xa94736,0x343440,0x363d4e,0x8a553c,0x286273]
+rect(0,-7,144,160,'#b7a995')
+for(const block of geography.blocks){
+ const p=polygon(block)
+ paint(p,'#83885a');line(p,1,'#ded2bc')
+}
+paint(parkBoundary,'#83954c')
+ctx.save();ctx.clip(parkBoundary)
+for(let i=0;i<3800;i++){
+ const x=rng()*106-42,z=rng()*125-50
  ellipse(x,z,rng()*2.7,rng()*1.5,choose(['#aabe531c','#39512513','#bdc85c1b']))
 }
-const trafficColors=[]
-function street(x,z,len,angle,lanes=4){
- ctx.save();ctx.translate(x,z);ctx.rotate(angle)
- let w=lanes*.99+.54
- rect(0,0,len,w+1.3,'#c7bbaa')
- rect(0,0,len,w+.18,'#fcdda1');rect(0,0,len,w,'#46464a')
- for(let i=0;i<=lanes;i++){
-  let y=i*.99-lanes*.495
-  if(i===lanes/2){rect(0,y-.055,len,.04,'#ffdb6a');rect(0,y+.055,len,.04,'#ffdb6a')}
-  else for(let t=-len/2;t<len/2;t+=1.45)rect(t,y,i===0||i===lanes?2:.79,.065,'#eee8dd')
- }
- for(let i=-.5*len+10;i<len*.5-2;i+=28){
-  if(angle?Math.min(Math.abs(z+i+37.5),Math.abs(z+i-36))<11:Math.min(Math.abs(x+i+48),Math.abs(x+i-51))<11)continue
-  for(let j=-w/2+.33;j<w/2-.2;j+=.29)rect(i,j,1.12,.15,'#ddd8d0')
- }
- ctx.restore()
- // Keep the palette sampling in the original seed sequence for the park layout.
- for(let lane=0;lane<lanes;lane++){
-  for(let pos=-len*.5+3;pos<len*.5-1;pos+=2.7+rng()*8.4){
-   trafficColors.push(choose([ivory,0xe8ded4,0x8c918b,0xa94736,0x343440,0x363d4e]))
-  }
- }
-}
-street(0,-37.5,144,0,6);street(0,36,144,0,4)
-ctx.save();ctx.beginPath();ctx.rect(-72,-37.5,144,73.5);ctx.clip()
-street(-48,-7,102,PI/2,6);street(51,-7,102,PI/2)
 ctx.restore()
-for(const {x,z,rx,rz,arms} of streetPlan.junctions){
- rect(x,z,2*rx,2*rz,'#46464a')
- for(const {dx,dz,half,across,stop} of arms){
-  ctx.save();ctx.translate(x,z);ctx.rotate(Math.atan2(dz,dx))
-  rect(-across-.84,0,1.73,2*half-.32,'#46464a')
-  // A zebra crossing spans both directions. The stop bar is inbound only.
-  for(let k=-half+.44;k<half-.35;k+=.35)rect(-across-.93,k,1.05,.19,'#e7e2d7')
-  rect(-stop,half/2,.145,half-.24,'#fffbed')
-  ctx.restore()
- }
-}
+paint(plot,'#d4c6ae');line(plot,.34,'#e4d4bb')
 const lampSites=[]
 function lamp(x,z,h=.98){
  lampSites.push([x,z,h])
@@ -80,70 +62,150 @@ function lamp(x,z,h=.98){
  glow(x,h,z,1.78,.96)
  ellipse(x,z,.37,.37,'#ffe3a04d')
 }
-for(let i=-68;i<70;i+=3.55){
- for(let z of [32.94,39.04,-33.55,-41.45])if(Math.abs(i+48)>3.5&&Math.abs(i-51)>2.6)lamp(i,z,1.52)
+const junctionClear=(x,z,r=6.4)=>streetPlan.junctions.every(j=>Math.hypot(x-j.x,z-j.z)>r)
+// Wanrong Road passes below the park between the two portals.
+const streets=[],[northPortal,southPortal]=streetPlan.portals
+for(const road of streetPlan.roads){
+ const {pts,half,k}=road
+ const lines=k!==2?[pts]:[
+  [...pts.filter(([x])=>x>southPortal[0]),southPortal],
+  [northPortal,...pts.filter(([x])=>x<northPortal[0])]
+ ]
+ for(const points of lines)streets.push({points,p:route(points),half,k})
 }
-for(let i=-32;i<33;i+=3.8){lamp(-44,i,1.6);lamp(48,i,1.6)}
-const lake=curve([[-35,4],[-32,-2],[-22,-4],[-18,-9],[-14,-13.2],[-6,-13.8],[3,-13],[11,-10],[15,-5],[24,-3],[28,1],[27,5],[16,8],[12,14],[3,19],[-8,21],[-18,18],[-25,16],[-33,12]],true)
+const nearStreet=(x,z,pad=0)=>streets.some(({p,half})=>inStroke(p,2*(half+pad),x,z))
+const sideStreets=makeSideStreets(streets),locals=sideStreets.paths
+const {shift,unit}=streetPlan
+function offsetLine(points,side){
+ return route(points.map((p,i)=>shift(p,unit(points[Math.max(0,i-1)],points[Math.min(i+1,points.length-1)]),0,side)))
+}
+ctx.lineJoin='round'
+for(const {p,half} of streets)line(p,2*half+1.59,'#e1cfaf')
+for(const {p,half} of streets)line(p,2*half,'#474849')
+for(const {points,half} of streets){
+ for(const side of [-1,1]){
+  line(offsetLine(points,.068*side),.048,'#edcc79')
+  line(offsetLine(points,(half-.18)*side),.065,'#f6efdc')
+  for(let d=.99;d<half-.5;d+=.99)line(offsetLine(points,d*side),.064,'#efe6d6',[.83,.86])
+ }
+ let next=1
+ for(let i=1;i<points.length;i++){
+  const a=points[i-1],b=points[i],dir=unit(a,b),length=Math.hypot(a[0]-b[0],a[1]-b[1])
+  for(;next<length;next+=4.8)for(const s of [-1,1]){
+   const [x,z]=shift(a,dir,next,s*(half+.43))
+   if(Math.abs(x)<71&&Math.abs(z+7)<79&&junctionClear(x,z,7)&&!sideStreets.near(x,z,.51))lamp(x,z,1.62)
+  }
+  next-=length
+ }
+}
+for(const {x,z,arms} of streetPlan.junctions){
+ ellipse(x,z,4.4,4.4,'#474849')
+ for(const {dx,dz,half,stop} of arms){
+  ctx.save();ctx.translate(x,z);ctx.rotate(Math.atan2(dz,dx))
+  rect(-3,0,5.91,2*half,'#474849')
+  for(let k=-half+.35;k<half-.24;k+=.35)rect(-stop+.92,k,1.02,.19,'#e7e2d7')
+  rect(-stop,half/2,.145,half-.24,'#fffbed')
+  ctx.restore()
+ }
+}
+for(const [x,z] of streetPlan.portals){
+ box(x,1.05,z,.5,2.1,5.3,0x504d44)
+ box(x,2.15,z,.95,.23,5.48,ivory)
+ for(const s of [-1,1]){
+  box(x,1,z+2.47*s,.92,2,.32,ivory)
+  box(x,1.9,z+1.23*s,.97,.08,2.15,gold,1)
+ }
+}
+const lake=curve(geography.water.map(site),true)
 const edge=pathOf(lake)
 const walks=[]
-function walk(list,width=1.3){
- const chain=curve(list),p=pathOf(chain)
- line(p,width+.29,'#5d672c');line(p,width+.13,'#fff1cf');line(p,width,'#c7ac89')
+function walk(list,width=1.12){
+ const chain=curve(list.map(site)),p=pathOf(chain)
  walks.push([p,width,chain])
 }
-walk([[-43,-26],[-37,-18],[-38,-7],[-33,-2]])
-walk([[-42,8],[-38,19],[-30,21],[-22,20],[-17,23],[-6,27],[4,26],[19,16],[22,10],[37,7],[42,3]])
-walk([[-19,31],[-17,23],[-17,19]])
-walk([[4,26],[9,30],[12,32]])
-walk([[35,-3],[33,2],[33,12],[26,19],[26,25],[35,32]])
-walk([[15,32],[25,26],[42,23],[46,16]])
-walk([[-35,31],[-38,17],[-41,6],[-39,-6]])
-walk([[-29,-23],[-26,-13],[-15,-11],[-7,-16],[6,-16],[16,-13],[27,-8]])
-ellipse(-31.7,7,6.6,10,'#f5dfb7',-.18)
-ellipse(-32.4,7,5.53,8,'#f9eaca',-.22)
-line(edge,2.65,'#dac298');line(edge,1.85,'#d9cfad');line(edge,.62,'#958463')
-ctx.fillStyle='#126964';ctx.fill(edge)
-const shape=new T.Shape(lake.getPoints(360).map(p=>v2(p.x,-p.z)))
+const bridgeRoute=curve([[116,441],[133,443],[146,444],[180,448],[190,452],[203,455],[220,458],[241,465],[253,471],[271,476]].map(site))
+const bridgeWay=pathOf(bridgeRoute)
+function archHeight(u){
+ const x=bridgeRoute.getPointAt(u).x
+ let rise=0
+ for(const endpoints of geography.bridges){
+  const [a,b]=endpoints.map(p=>site(p)[0])
+  rise+=.56*Math.max(0,1-((2*x-a-b)/(Math.abs(a-b)+1.17))**2)
+ }
+ return .36*Math.min(1,12*u,12*(1-u))+rise
+}
+const mainPaths=geography.paths
+// The beach loop, eastern promenade, northern gardens and southern wetland.
+walk(mainPaths[0].slice(0,36))
+walk(mainPaths[1])
+walk(mainPaths[2].slice(21).reverse())
+walk(mainPaths[3].slice(8).reverse())
+walk(mainPaths[4])
+for(const pts of mainPaths.slice(5))walk(pts,.79)
+walk([[-94,10],[-78,39],[-69,110],[-55,195],[-72,280]],1.55)
+walk([[-71,56],[-36,120],[7,177],[53,203],[77,272],[74,361]])
+walk([[-86,366],[-72,352],[-48,333],[-26,325]])
+walk([[-60,529],[-45,530],[-33,541]],1.68)
+walk([[72,360],[50,388],[28,414],[19,448]])
+walk([[426,585],[391,575],[342,569]])
+walk([[370,734],[326,697],[301,645]],.95)
+// Join all walks before adding their edging so a side path never paints its
+// borders across a through path.
+for(const [extra,color] of [[.29,'#667137'],[.13,'#fff1cf'],[0,'#ceb38a']]){
+ for(const [p,w] of walks)line(p,w+extra,color)
+}
+paint(beach,'#fae8bd');line(beach,.28,'#f4dfaf')
+line(edge,1.21,'#b6986e');line(edge,.87,'#decaa3');line(edge,.31,'#816849')
+paint(edge,'#126964')
+const shape=new T.Shape(lake.getPoints(620).map(p=>v2(p.x,-p.z)))
 const water=new T.Mesh(new T.ShapeGeometry(shape).rotateX(-PI/2).translate(0,.072,0),waterMat)
 scene.add(water)
-// Pack shallows and the local pools around the lamps into one small texture.
+const islands=geography.isles.map(polygon)
+const onIsland=(x,z)=>islands.some(p=>inPath(p,x,z))
+const isOpenWater=(x,z)=>inPath(edge,x,z)&&!onIsland(x,z)
+const bank=lake.getSpacedPoints(660)
+const conference=polygon(geography.conference)
+const shoreVisitors=[]
+for(let i=0;i<660;i++){
+ const p=bank[i],a=bank[i+1].clone().sub(p).normalize()
+ const sign=inPath(edge,p.x+a.z*.23,p.z-a.x*.23)?-1:1
+ const x=p.x+sign*a.z*.75,z=p.z-sign*a.x*.75
+ if(inPath(edge,x,z)||inStroke(bridgeWay,2.5,x,z)||nearStreet(x,z,.65)||inPath(beach,x,z))continue
+ if(i%10===0)lamp(x,z,.86)
+ if(i%19===0){
+  if(!inStroke(edge,.83,x,z)&&!inPath(conference,x,z)){
+   const yaw=Math.atan2(-a.z,a.x)
+   box(x,.17,z,.95,.085,.22,0x966738,0,yaw)
+   box(x+sign*.104*a.z,.28,z-sign*.104*a.x,.93,.17,.04,0xb67d43,0,yaw)
+   for(const side of [-.36,.36])box(x+side*a.x,.082,z+side*a.z,.079,.16,.22,0x57452d,0,yaw)
+  }
+ }
+}
+for(let i=0;i<28;i++){
+ const u=.012+i*.0348,p=walks[0][2].getPointAt(u),a=walks[0][2].getTangentAt(u)
+ shoreVisitors.push({x:p.x-.46*a.z,z:p.z+.46*a.x,yaw:Math.atan2(-a.x,-a.z),
+  coat:choose([ivory,0xbf582b,0xfae0be,0x567178,0x7a4031])})
+}
+// Shallow banks and lamplight share one texture, including the western inlets.
 const depthLayer=document.createElement('canvas')
-depthLayer.width=1024;depthLayer.height=576
+depthLayer.width=768;depthLayer.height=1152
 const bed=depthLayer.getContext('2d')
-bed.scale(16,16);bed.translate(35.5,14.5)
-bed.fillStyle='#000';bed.fillRect(-35.5,-14.5,64,36)
+bed.scale(16,16);bed.translate(24,0)
+bed.fillStyle='#000';bed.fillRect(-24,0,48,72)
 bed.lineJoin='round'
 const banks=new Path2D(edge)
-for(const [x,z,w,d] of [[-16,4,3.23,2.1],[21,2.5,2.28,1.12]]){
- banks.moveTo(x+w,z);banks.ellipse(x,z,w,d,0,0,TAU)
-}
-for(let k=44;k>0;k--){
- bed.lineWidth=.25*k;bed.strokeStyle='rgb('+Math.round(255*(1-k/45)**2)+',0,0)';bed.stroke(banks)
+for(const island of islands)banks.addPath(island)
+for(let k=36;k>0;k--){
+ bed.lineWidth=.21*k;bed.strokeStyle='rgb('+Math.round(255*(1-k/37)**2)+',0,0)';bed.stroke(banks)
 }
 bed.globalCompositeOperation='lighter'
-for(let [x,z,h] of lampSites){
+for(const [x,z,h] of lampSites){
  if(h>1)continue
  let g=bed.createRadialGradient(x,z,0,x,z,2.7)
  g.addColorStop(0,'#00ff00');g.addColorStop(1,'#000')
  bed.fillStyle=g;bed.fillRect(x-3,z-3,6,6)
 }
 waterMat.uniforms.bed.value=new T.CanvasTexture(depthLayer)
-function island(x,z,w,d){
- draw(ball,x,.045,z,w,.59,d,0x677334)
- // Break up the waterline and cover the exposed roots in the nest close-up.
- const edgeRng=randomStream(x<0?2741:7134)
- for(let j=0;j<58;j++){
-  const a=j*TAU/58,r=.81+edgeRng()*.16,s=.12+edgeRng()*.24
-  const dx=Math.cos(a)*w,dz=Math.sin(a)*d
-  draw(shrub,x+dx*.994,.048,z+dz*.994,s,.48*s,.82*s,0x918471,0,a)
-  draw(leaf,x+dx*r,.045+.555*Math.sqrt(1-r*r),z+dz*r,s,s*.79,s,0x637e35,3,a,[2,edgeRng(),0,0])
- }
- for(let i=0;i<30;i++){
- let a=rng()*TAU,r=.84*Math.sqrt(rng())
- tree(x+w*Math.cos(a)*r,z+d*Math.sin(a)*r,.4+rng()*.48,.4)
- }
-}
 // The same fluted profile is instanced for each tier of a conifer.
 const fir=new T.ConeGeometry(1,1,14,2)
 const tips=fir.attributes.position
@@ -155,18 +217,13 @@ for(let i=0;i<tips.count;i++){
 fir.computeVertexNormals()
 const orchard=[]
 function tree(x,z,s,y=0){
- if(y===0&&z>16&&z<24&&x> -34&&x< -21){
-  for(let [cx,cz] of [[-30,19.5],[-25,20.8]]){
-   if(Math.hypot(x-cx,z-cz)<2.3+s*.62)z=Math.max(23.9,z+2.1)
-  }
- }
  const palette=[0x526322,0x91a338,0x758227,0x315329,0x41672f,0x636f23,0x235441,0x364821,0xb2a337]
  const c=choose(palette),a0=rng()*TAU,kind=a0/TAU
  // Sampling stays independent of the species so the street layout is stable.
  const pine=kind<.21,tall=kind>.83,russet=kind>.748&&!tall
  // A tree keeps its identity through the year, including all side branches.
  const tone=(Math.sin(x*27.23+z*7.41+s)*473.11%1+1)%1
- const park=Math.abs(x)<43&&z>-18&&z<32
+ const park=inPath(parkBoundary,x,z)
  const cherry=!pine&&!tall&&(park?kind<.54||russet:kind<.31)
  const bare=!pine&&(tall?tone<.56:tone<.25)
  const traits=[pine?4:tall?3:cherry?1:2,tone,+bare,0]
@@ -193,13 +250,28 @@ function tree(x,z,s,y=0){
   draw(leaf,px,py,pz,r,r*(tall?2.11:.94),r,russet?foliage:accent,3,a,traits)
  }
 }
-island(-16,4,3.23,2.1)
-island(21,2.5,2.28,1.12)
-// One fork on a real island tree for each member of the two flocks.
-// Keep the anchors independent of seasonal leaves and the procedural RNG.
+// The six connected and detached landforms come from the inner water rings.
+for(const [i,outline] of geography.isles.entries()){
+ const points=outline.map(site)
+ const top=new T.Shape(points.map(([x,z])=>v2(x,-z)))
+ const g=new T.ExtrudeGeometry(top,{depth:.39,bevelEnabled:false}).rotateX(-PI/2)
+ draw(g,0,0,0,1,1,1,0x718740)
+ const shore=curve(points,true)
+ for(const {x,z} of shore.getSpacedPoints(Math.round(shore.getLength()/.26))){
+  if(inStroke(bridgeWay,1.62,x,z))continue
+  const s=.16+rng()*.29
+  draw(shrub,x,.2,z,s,s*.72,s,0x897c66)
+  draw(leaf,x,.4,z,s,s,s,0x769239,3,0,[2,rng(),0,0])
+ }
+ for(let j=0;j<(i===5?140:66);j++){
+  const [x,z]=points[Math.floor(rng()*points.length)]
+  const u=x+2.7*rng()-1.35,v=z+2.7*rng()-1.35
+  if(inPath(islands[i],u,v)&&!inStroke(bridgeWay,2,u,v)&&!walks.some(([p,w])=>inStroke(p,w+.6,u,v)))tree(u,v,.39+rng()*.51,.4)
+ }
+}
 const roosts=[
- [-18.05,2.24,4.76],[-16.93,2.97,3.62],[-15.98,2.28,5.48],[-14.92,3.05,4.13],[-13.9,2.34,4.94],
- [19.53,2.32,2.83],[20.46,2.92,2.24],[21.44,2.32,3.23],[22.32,2.68,2.55]
+ [4.12,2.48,21.06],[5.07,2.97,19.18],[5.95,2.43,21.81],[6.97,3.05,19.87],[7.85,2.35,21.17],
+ [3.79,2.32,15.37],[4.52,2.92,14.67],[5.25,2.32,16.21],[5.93,2.68,15.32]
 ].map(p=>V(...p))
 const islandTrees=orchard.filter(t=>t.y===.4)
 const twigRng=randomStream(401),straw=[0xc19768,0xb1936a,0x805a39,0xdfbc85,0x825c37]
@@ -219,81 +291,64 @@ for(const [i,home] of roosts.entries()){
   rod(tip(-.44),tip(.4+.12*twigRng()),.021+.014*twigRng(),straw[(j+layer)%5],0,[5,0,0,0])
  }
 }
-const bank=lake.getSpacedPoints(340)
-for(let i=0;i<340;i++){
- const p=bank[i],a=bank[(i+1)%340].clone().sub(p).normalize(),nx=a.z,nz=-a.x
- const nearBridge=Math.abs(p.z+8)<1.9
- if(i%5===0&&!nearBridge&&p.x>-31)lamp(p.x+nx*.43,p.z+nz*.43,.87)
- if(i%3===0&&(p.z>-.5||p.x<-18)&&p.x>-30){
- let x=p.x+nx*2.1,z=p.z+nz*2.1
- if(z>17&&x>-16&&x<13)continue
- tree(x,z,.52+rng()*.57)
+// Build clearings around the entrances, hotel, sand, causeway and promenades.
+const onWalk=(x,z,pad=.6)=>walks.some(([p,w])=>inStroke(p,w+pad,x,z))
+function groveSite(x,z){
+ return inPath(parkBoundary,x,z)&&!inPath(edge,x,z)&&!inStroke(edge,1.7,x,z)&&
+  !nearStreet(x,z,1.13)&&!sideStreets.near(x,z,.66)&&!inPath(beach,x,z)&&!inPath(conference,x,z)&&!inStroke(conference,1.4,x,z)&&
+  !inStroke(bridgeWay,2,x,z)&&!onWalk(x,z,1.24)&&Math.hypot(x-circusAt[0],z-circusAt[1])>10
+}
+for(let i=0;i<3660;i++){
+ const x=rng()*93-36,z=rng()*117-45
+ if(!groveSite(x,z))continue
+ if((x+22)**2/82+(z+12)**2/134<1||(x+26)**2/34+(z-18)**2/115<1)continue
+ const s=.49+rng()*(z>35||x< -25?1.06:.78)
+ tree(x,z,s)
+}
+for(const [,width,chain] of walks.slice(0,5)){
+ const n=Math.ceil(chain.getLength()/4.2)
+ for(let i=0;i<n;i++){
+  const p=chain.getPointAt(i/n),d=chain.getTangentAt(i/n)
+  const x=p.x+.68*d.z,z=p.z-.68*d.x
+  if(!inPath(edge,x,z)&&!nearStreet(x,z,.5))lamp(x,z,.72)
  }
 }
-for(let i=0;i<1300;i++){
- let x=rng()*83-43,z=rng()*46-15
- if(inPath(edge,x,z)||inStroke(edge,5,x,z)||walks.some(([p,w])=>inStroke(p,w+1.5,x,z)))continue
- if((x<-29&&z>-5&&z<17)||(x>30&&z<4)||(x>-19&&x<13&&z>16)||(x>-12&&z<-10))continue
- if((z>17&&x<-22)||(z<0&&x<-32))tree(x,z,.61+rng()*1.18)
- else if(rng()<.82)tree(x,z,.48+rng()*.86)
-}
-for(let i=-70;i<72;i+=1.42){
- if(Math.abs(i+48)<3.8||Math.abs(i-51)<3){
-  continue
- }
- tree(i,40.85,.56+rng()*.58)
- if(i< -16||i>11)tree(i,31.68,.51+rng()*.59)
- tree(i,-42.2,.55+rng()*.5)
-}
-for(let z=-33;z<32;z+=1.62){tree(-43,z,.85+rng()*.41);tree(46.6,z,.66+rng()*.75)}
-// Low garden bollards follow the outer path and the theatre forecourt.
-for(const [x,z] of [[-37,17],[-33,21],[-24,21.84],[-19,23.1],[-14,25.42],[-9,27.3],[-4,27.82],[1,27.65],[6,25.85],[11,22.9],[15.5,20.2],[20,16.82],[23.64,11.12],[28,9.08],[33.6,8.8],[37.8,7.34],[41,4.92],[25.6,25],[30.17,25.87],[36,24.87],[40,23.05]]){
- lamp(x,z,.62)
-}
-// Ribbons of tulips on the open lawn.
-for(let j=0;j<4;j++){
- let color=[0xd95832,0xffcb62,0xf3c4ac,0xbc424f][j]
- for(let i=0;i<215;i++){
-  let x=-14.8+25*i/215,z=22.4+.63*j-.024*(x+6)*(x+6)
-  if(inStroke(edge,3.4,x,z)||walks.some(([p,w])=>inStroke(p,w+1.48,x,z)))continue
-  for(let k=0;k<3;k++)draw(shrub,x+rng()*.2,.21+rng()*.12,z+k*.147,.112,.163,.113,color,0,rng(),[j,0,0,-2])
- }
-}
-for(let i=0;i<25;i++){
- let x=-25+rng()*24,z=18+rng()*10
- if(!inPath(edge,x,z)&&!inStroke(edge,4,x,z)&&x<-17)tree(x,z,.52+rng()*.73)
-}
-for(let z=2;z<13;z+=1.83){
- let x=-35.8+Math.cos(z)*.58
+for(let i=0;i<7;i++){
+ const [x,z]=site([[29,527],[35,516],[26,543],[23,558],[26,571],[34,583],[41,594]][i])
  draw(pole,x,.42,z,.035,.85,.035,brown)
- draw(newCone(),x,.93,z,.64,.32,.64,choose([ivory,0xe8a75a]),0)
+ draw(newCone(),x,.93,z,.52,.28,.52,choose([ivory,0xe8a75a]))
 }
 function newCone(){return newCone.geom??=new T.ConeGeometry(1,1,10)}
+// Blossom ribbons follow the open meadow between the gates.
+for(let j=0;j<4;j++){
+ const color=[0xd95832,0xffcb62,0xf3c4ac,0xbc424f][j]
+ for(let i=0;i<183;i++){
+  const z=-22+18*i/183,x=-20+.61*j-.049*(z+12)**2
+  if(!groveSite(x,z))continue
+  for(let k=0;k<3;k++)draw(shrub,x+k*.146,.21+rng()*.1,z+rng()*.2,.11,.164,.11,color,0,rng(),[j,0,0,-2])
+ }
+}
 // Encoded once on demand. Red is snow coverage, green is lamp falloff,
 // blue is contact shade. Coordinates match the diffuse ground map.
 function winterMap(){
  const layer=document.createElement('canvas')
  layer.width=layer.height=1024
  const a=layer.getContext('2d')
- a.scale(1024/144,1024/102);a.translate(72,58)
- a.fillStyle='#ff0000';a.fillRect(-72,-58,144,102)
+ a.scale(1024/144,1024/160);a.translate(72,87)
+ a.fillStyle='#ff0000';a.fillRect(-72,-87,144,160)
  a.lineCap='round';a.lineJoin='round'
  for(let [p,width] of [...walks,[edge,1.8]]){
   a.strokeStyle='#aa0000';a.lineWidth=width;a.stroke(p)
   a.strokeStyle='#600000';a.lineWidth=width*.69;a.stroke(p)
  }
- function cleared(x,z,angle,len,lanes){
-  a.save();a.translate(x,z);a.rotate(angle)
-  const w=lanes*.99
-  a.fillStyle='#460000';a.fillRect(-len/2,-w/2-.22,len,w+.44)
-  a.fillStyle='#240000';a.fillRect(-len/2,-w/2,len,w)
-  a.fillStyle='#040000'
-  for(let lane=0;lane<lanes;lane++)for(let k of [-1,1])
-   a.fillRect(-len/2,(lane+.5-lanes/2)*.99+k*.19-.089,len,.178)
-  a.restore()
+ for(const {p,half} of streets){
+  a.lineWidth=2*half;a.strokeStyle='#2c0000';a.stroke(p)
+  a.lineWidth=2*half-.63;a.strokeStyle='#160000';a.stroke(p)
  }
- cleared(-48,-.75,PI/2,73.5,6);cleared(51,-.75,PI/2,73.5,4)
- cleared(0,-37.5,0,144,6);cleared(0,36,0,144,4)
+ for(const p of locals){
+  a.lineWidth=2.12;a.strokeStyle='#330000';a.stroke(p)
+  a.lineWidth=1.71;a.strokeStyle='#180000';a.stroke(p)
+ }
  a.globalCompositeOperation='lighter'
  function patch(x,z,r,c){
   const g=a.createRadialGradient(x,z,0,x,z,r)
@@ -303,14 +358,14 @@ function winterMap(){
  for(let [x,z,h] of lampSites)patch(x,z,Math.max(1.75,h*1.67),'#00ff00')
  for(let i=0;i<24;i++){
   const a=i*TAU/24
-  patch(6+7.6*Math.sin(a),-23.6+7.6*Math.cos(a),2.82,'#008100')
-  patch(32+13*Math.sin(a),-20+12*Math.cos(a),3.51,'#008b00')
+  patch(circusAt[0]+4.43*Math.sin(a),circusAt[1]+4.43*Math.cos(a),2.82,'#008100')
+  patch(mallAt[0]+13*Math.sin(a),mallAt[1]+12*Math.cos(a),3.51,'#008b00')
  }
- for(let [x,z,s] of [[-2,25.36,1.09],[-.63,25.39,.73]]){
+ for(let [x,z,s] of [[-25,-11,1.09],[-23.63,-10.97,.73]]){
   patch(x+.18,z-.05,s,'#0000ff')
  }
  for(let i=0;i<14;i++){
-  const x=-.18+i*.33,z=25.22+Math.sin(i*.44)*.32+.085*i+.093*(i%2)
+  const x=-23.18+i*.33,z=-11.14+Math.sin(i*.44)*.32+.085*i+.093*(i%2)
   a.fillStyle='#000086'
   a.beginPath();a.ellipse(x,z,.156,.086,.08+.24*Math.cos(i*.44),0,TAU);a.fill()
  }
@@ -324,9 +379,9 @@ function board(){
  vec3 c=texture2D(map,v).rgb;
  c+=.034*(hash(floor(v*vec2(1680.,980.)))-.5);
  vec3 mask=texture2D(blanket,v).rgb;
- float shadow=shadeAt(vec3(v.x*144.-72.,0.,44.-v.y*102.),vec3(0.,1.,0.));
+ float shadow=shadeAt(vec3(v.x*144.-72.,0.,73.-v.y*160.),vec3(0.,1.,0.));
  if(snow>.5){
-  vec2 p=v*vec2(144.,102.);
+  vec2 p=v*vec2(144.,160.);
   float rough=noise(p*1.6)*.64+.36*noise(p*7.);
   float shade=smoothstep(.18,.55,c.g);
   vec3 fresh=powder(.47+.22*rough+.12*noise(p*.43),rough);
@@ -339,7 +394,7 @@ function board(){
   c*=mix(vec3(1.),grass,lawn);
   if(season!=1.){
    vec2 scatter=texture2D(litter,v).rg;
-   float seed=hash(floor(v*vec2(1728.,1224.)));
+   float seed=hash(floor(v*vec2(1728.,1920.)));
    if(season==0.)c=mix(c,vec3(1.,.66+.27*seed,.79+.15*seed),scatter.r*.87);
    else c=mix(c,vec3(.88,.24+.45*seed,.047),scatter.g*.82);
   }
@@ -349,11 +404,11 @@ function board(){
  c+=vec3(.49,.285,.082)*mask.g*(.24+.69*night);
  gl_FragColor=vec4(c,1.);
  }`,{map:{value:map},blanket:{value:winterMap()},litter:{value:null}})
- let m=new T.Mesh(new T.PlaneGeometry(144,102).rotateX(-PI/2),mat);m.position.z=-7;scene.add(m)
- box(0,-2.55,-7,144,4.94,102,0x433835)
- box(0,-.13,-7,144.08,.23,102.08,0xbb9358,2)
- box(0,-.3,-7,144.1,.055,102.1,0xffde93,1)
- box(0,-4.95,-7,143.88,.15,101.9,0xffbe60,1)
- box(0,-5.3,-7,142,.57,100,0x2c2721)
+ let m=new T.Mesh(new T.PlaneGeometry(144,160).rotateX(-PI/2),mat);m.position.z=-7;scene.add(m)
+ box(0,-2.55,-7,144,4.94,160,0x433835)
+ box(0,-.13,-7,144.08,.23,160.08,0xbb9358,2)
+ box(0,-.3,-7,144.1,.055,160.1,0xffde93,1)
+ box(0,-4.95,-7,143.88,.15,159.9,0xffbe60,1)
+ box(0,-5.3,-7,142,.57,158,0x2c2721)
  return m
 }

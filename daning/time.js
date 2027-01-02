@@ -1,12 +1,12 @@
 // Shanghai local clock (UTC+8). NOAA fractional-year approximation evaluated
 // at noon on each illustrative date in a common year. No network or OS clock.
 // https://www.gml.noaa.gov/grad/solcalc/solareqns.PDF
-const degree=PI/180,latitude=31.27*degree
+const degree=PI/180,latitude=31.278*degree
 function solarDay(day){
  const a=TAU*(day-1)/365,{sin,cos,tan,acos}=Math
  const eq=229.18*(.000075+.001868*cos(a)-.032077*sin(a)-.014615*cos(2*a)-.040849*sin(2*a))
  const dec=.006918-.399912*cos(a)+.070257*sin(a)-.006758*cos(2*a)+.000907*sin(2*a)-.002697*cos(3*a)+.00148*sin(3*a)
- const noon=720-4*(121.45-120)-eq
+ const noon=720-4*(121.443-120)-eq
  const span=4*acos(cos(90.833*degree)/(cos(latitude)*cos(dec))-tan(latitude)*tan(dec))/degree
  return {dec,noon,rise:Math.round(noon-span),set:Math.round(noon+span)}
 }
@@ -47,6 +47,9 @@ function setMinutes(m){
  const {noon,rise,set}=solar
  const height=Math.min(minutes-rise,set-minutes)
  cityMotion.setTime(minutes,solar)
+ const running=cityMotion.population.running>0
+ $('runnerCaption').textContent=running?'公园慢跑':'慢跑休息中'
+ $('runnerView').hidden=!running
  const asleep=cityMotion.roosting
  const caption=asleep?'夜宿鸟巢':height>=60?'湖上飞鸟':minutes>noon?'飞鸟归巢':'清晨离巢'
  if($('birdCaption').textContent!==caption){
@@ -135,12 +138,12 @@ $('day').onclick=()=>light(0);$('night').onclick=()=>light(1)
 function watchSun(event){
  jumpTo(solar[event])
  const yaw=Math.atan2(-solarRay.x,-solarRay.z)
- if(mode===2){mode=0;roads.visible=false;tools.forEach((b,i)=>mark(b,i===0))}
- if(event==='rise')go(-1,[-6,6,2,yaw,.19,99])
+ if(mode===2){mode=0;roads.visible=false;$('legend').hidden=true;tools.forEach((b,i)=>mark(b,i===0))}
+ if(event==='rise')go(-1,[-11,5,-3,yaw,.19,96])
  else{
   // Look out over the bridge from the east bank, clear of the theatre.
   const pitch=.178,d=32,reach=d*Math.cos(pitch)
-  go(-1,[-5.6-reach*Math.sin(yaw),7.65-d*Math.sin(pitch),-21-reach*Math.cos(yaw),yaw,pitch,d])
+  go(-1,[-3-reach*Math.sin(yaw),7.65-d*Math.sin(pitch),-1-reach*Math.cos(yaw),yaw,pitch,d])
  }
 }
 $('rise').onclick=()=>watchSun('rise');$('set').onclick=()=>watchSun('set')

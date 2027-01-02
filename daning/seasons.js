@@ -9,9 +9,6 @@ const calendar=[
  {id:'winter',effect:'飘雪',day:15,date:'1月15日',tint:[.959,.986,1.07],wall:[1,1,1],
   deep:[.04,.222,.282],edge:[.43,.701,.728],plant:branches}
 ]
-function randomStream(start){
- return ()=>((start=Math.imul(start,1664525)+1013904223>>>0)/4294967296)
-}
 function setSeason(index){
  const entry=calendar[index]
  season.value=index;snow.value=+(index===3)
@@ -29,9 +26,9 @@ function setSeason(index){
 function groundScatter(){
  const random=randomStream(7341)
  const layer=document.createElement('canvas')
- layer.width=1728;layer.height=1224
+ layer.width=1728;layer.height=1920
  const g=layer.getContext('2d')
- g.scale(12,12);g.translate(72,58)
+ g.scale(12,12);g.translate(72,87)
  g.globalCompositeOperation='lighter'
  for(const {x,y,z,s,cherry,park} of orchard){
   if(y>0||!park)continue
@@ -56,7 +53,7 @@ function springGarden(random){
   }
  }
  // Drifts of tulips along both sides of the central parterre.
- for(const [x,z,w,d] of [[-10.7,28.8,3.6,.85],[-4.6,29.52,2.35,.95],[.73,29.2,2.58,.93],[11.4,25.41,2.85,1.26],[-20.35,25,2.12,1.06]]){
+ for(const [x,z,w,d] of [[-24,-15.3,3.6,1.52],[-26,-8.5,2.73,2.51],[-19.2,-10,2.35,1.3],[-25.48,16.1,3.48,1.55],[-24,21,2.5,1.55]]){
   for(let j=0;j<200;j++){
    const a=j*2.39996,r=Math.sqrt(j/200)
    const X=x+w*Math.cos(a)*r,Z=z+d*Math.sin(a)*r
@@ -84,12 +81,11 @@ function lotusPonds(random){
   }
   draw(shrub,x,y+.238*s,z,.09*s,.08*s,.09*s,0xffca46,1)
  }
- for(const [x,z,w,d,n] of [[-15.6,6.36,5.1,1.67,57],[-19.32,3.24,1.62,2.81,33],[-12.3,17.43,5.66,1.91,64],
-  [-3.3,19.5,2.66,1.11,19],[6,15.15,4.02,1.51,34],[18.77,4.05,4.13,1.16,38],[23.6,1.72,1.08,1.82,19],[-25.5,-2.1,4.5,1.35,32]]){
+ for(const [x,z,w,d,n] of [[2.18,20.23,1.7,2.6,44],[7.4,24.6,2.4,2.8,38],[-2.7,29,2.3,2.32,33],[-3.81,5.94,3.34,1.6,25],[-10,10.91,2.25,2.1,31],[1.15,36.6,2.31,3.16,33],[-4.3,52.1,3.3,3,42]]){
   for(let i=0;i<n;i++){
    const t=i*2.39996,r=Math.sqrt((i+.2)/n)
    const X=x+Math.sin(t)*w*r+(random()-.5)*.44,Z=z+Math.cos(t)*d*r
-   if(!inPath(edge,X,Z)||inStroke(edge,.91,X,Z))continue
+   if(!isOpenWater(X,Z)||inStroke(edge,.91,X,Z))continue
    const b=.27+.36*random()
    const color=[0x508934,0x9dbb43,0x216e46,0x488339,0x659337][i%5]
    draw(pad,X,.087+random()*.043,Z,b,b,b*.86,color,0,t)
@@ -98,10 +94,10 @@ function lotusPonds(random){
  }
 }
 function reeds(random){
- for(const [x,z,w,d] of [[-17.23,6.21,2.3,.54],[19.33,3.52,1.34,.44],[-10.5,19.9,2.49,.53],[3.1,18.36,2.31,.55],[-24,-3.45,2.49,.52]]){
+ for(const [x,z,w,d] of [[3.18,20.45,.64,1.95],[9.5,24.35,.68,1.94],[-3.31,30.87,1.66,1.08],[-11.2,26.76,2.14,.88],[-9.3,10.77,2.16,1]]){
   for(let i=0;i<63;i++){
    const a=i*2.4,r=Math.sqrt(i/63),X=x+w*Math.cos(a)*r,Z=z+d*Math.sin(a)*r
-   if(!inPath(edge,X,Z))continue
+   if(!isOpenWater(X,Z))continue
    const h=(1.46-r*.69)*(.52+random()*.66)
    const base=V(X,.067,Z),tip=V(X+h*.21,h,Z+.12*Math.sin(a))
    rod(base,tip,.017,0xb58042)
@@ -204,8 +200,8 @@ function prepareWeather(){
   const count=[550,250,475,2300][season.value]
   for(let i=0;i<count;i++){
    const tree=sites[Math.floor(random()*sites.length)]
-   if(snow.value)xyz.push(random()*136-69,14+random()*24,random()*98-56)
-   else if(i%3===0)xyz.push(random()*72-38,4+random()*5,random()*41-12)
+   if(snow.value)xyz.push(random()*136-69,14+random()*24,random()*155-85)
+   else if(i%3===0)xyz.push(random()*59-33,4+random()*5,random()*85-22)
    else xyz.push(tree.x-2+random()*4,2+tree.s*2.45,tree.z-2+random()*4)
    seeds.push(random(),random())
   }

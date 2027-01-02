@@ -20,12 +20,13 @@ function imageBytes(buffer){
  }
  throw Error('Expected a lossy WebP frame')
 }
-module.exports=async function preview(page,settle,junction=false){
- const [width,height,frames,ms]=junction?[768,432,214,66]:[1024,576,64,60]
+module.exports=async function preview(page,settle,name='motion'){
+ const express=name==='expressway',jogging=name==='jogging',single=name!=='motion'
+ const [width,height,frames,ms]=jogging?[768,432,104,44]:single?[768,432,express?94:214,66]:[1024,576,64,60]
  const size=Buffer.concat([bytes(width-1),bytes(height-1)])
  const parts=[Buffer.from('WEBP'),chunk('VP8X',bytes(2,4),size),chunk('ANIM',Buffer.alloc(6))]
  await page.setViewportSize({width:768,height:432})
- const scenes=junction?[['spring',10,720,'路口信号灯']]:[
+ const scenes=jogging?[['spring',25,720,'公园慢跑']]:express?[['spring',23,1260,'南北高架路']]:single?[['spring',10,720,'路口信号灯']]:[
   ['autumn',10,1260,'路口车流'],
   ['spring',13,720,'漫步行人'],
   ['summer',11,960,'湖面水鸟'],
@@ -38,10 +39,11 @@ module.exports=async function preview(page,settle,junction=false){
    sceneTest.go(cam)
   },{season,cam,time})
   await settle()
-  const encoded=await page.evaluate(({i,width,height,frames,ms,label,junction})=>{
+  const encoded=await page.evaluate(({i,width,height,frames,ms,label,single,cam})=>{
    const image=document.getElementById('model')
-   if(junction)return Array.from({length:frames},(_,n)=>{
-    sceneTest.trafficAt(n*ms/1000)
+   if(single)return Array.from({length:frames},(_,n)=>{
+    if(cam===25)sceneTest.jogAt(n*ms/1000)
+    else sceneTest.trafficAt(n*ms/1000)
     return image.toDataURL('image/webp',.8).split(',')[1]
    })
    if(!i)window.reel=Array.from({length:frames},()=>{
@@ -61,7 +63,7 @@ module.exports=async function preview(page,settle,junction=false){
     ctx.fillText(label,x+31,y+33)
    }
    if(i===3)return reel.map(ctx=>ctx.canvas.toDataURL('image/webp',.82).split(',')[1])
-  },{i,width,height,frames,ms,label,junction})
+  },{i,width,height,frames,ms,label,single,cam})
   console.log('Rendered',label)
   if(encoded)for(const frame of encoded){
    parts.push(chunk('ANMF',Buffer.alloc(6),size,bytes(ms),bytes(2,1),imageBytes(Buffer.from(frame,'base64'))))
@@ -80,9 +82,9 @@ module.exports=async function preview(page,settle,junction=false){
  },reel.toString('base64'))
  assert.deepEqual(decoded,[width,height])
  const first=await page.screenshot()
- await page.waitForTimeout(junction?3200:400)
+ await page.waitForTimeout(name==='traffic'?3200:400)
  assert.ok(!first.equals(await page.screenshot()),'WebP should animate in the browser')
  await page.evaluate(()=>document.getElementById('preview').remove())
- fs.writeFileSync(junction?'traffic.webp':'motion.webp',reel)
+ fs.writeFileSync(name+'.webp',reel)
  console.log('Verified animated preview',decoded,reel.length)
 }

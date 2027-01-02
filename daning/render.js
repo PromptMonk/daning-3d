@@ -17,7 +17,7 @@ const sunDir={value:V()},sunTint={value:V()},deepWater={value:V()},shallows={val
 const daylight={value:new T.Vector4()},skySun={value:new T.Vector4()}
 const sunSize=reduced?1024:2048
 const sunMap=new T.WebGLRenderTarget(sunSize,sunSize,{minFilter:T.NearestFilter,magFilter:T.NearestFilter})
-const sunCam=new T.OrthographicCamera(-92,92,92,-92,4,284)
+const sunCam=new T.OrthographicCamera(-111,111,111,-111,4,284)
 const sunVP={value:new T.Matrix4()}
 const glsl=(vertexShader,fragmentShader,uniforms={},args={})=>new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{night,snow,season,sunDir,sunTint,daylight,skySun,deepWater,shallows,wallTint,sunVP,shadeMap:{value:sunMap.texture},...uniforms},...args})
 let shadowKey=-1,lightKey=0
@@ -197,12 +197,13 @@ void main(){
     glass+=vec3(.23,.213,.165)*pow(glare,10.)*skyline;
     glass*=.8+.2*smoothstep(.0,.27,edge.x);
    }
-   if(f>4.5&&f<5.5){
-     pane*=smoothstep(.1-aa.x,.1+aa.x,edge.x)*smoothstep(.28-aa.y,.28+aa.y,edge.y);
-     glass*=.74;
+   bool apartment=f>4.5&&f<5.5;
+   if(apartment){
+     pane*=smoothstep(.106-aa.x,.106+aa.x,edge.x)*smoothstep(.207-aa.y,.207+aa.y,edge.y);
+     glass*=.81;
      lit*=.9;
    }
-   if(f>5.5){lit=.28+.68*suite;glass*=.54;}
+   if(f>5.5){lit=.12+.46*suite+.31*night;glass*=.78;}
    reflectance=1.-lit*pane*.88;
    vec3 lamp=mix(vec3(1.,.69,.33),vec3(1.,.972,.84),hash(index+17.2));
    float blind=step(.62,column)*smoothstep(.46+id*.36,.57+id*.36,t.y);
@@ -214,6 +215,21 @@ void main(){
    lit*=1.-daylight.w*smoothstep(.22,.62,hash(vec2(floor(index.y*.5),P.w)+floor(index.x/4.)))*.86;
    glass+=daylight.x*apricot*(.13+.45*sun+.33*pow(glare,4.))*(.58+.42*column);
    vec3 interior=mix(glass,lamp,lit);
+   // Recess, transom and a central mullion, filtered away at map scale.
+   float detail=1.-smoothstep(.035,.156,max(aa.x,aa.y));
+   if(detail>0.){
+    float mullion=1.-smoothstep(.019-aa.x,.019+aa.x,abs(t.x-.5));
+    float transom=1.-smoothstep(.018-aa.y,.018+aa.y,abs(t.y-(apartment?.64:.722)));
+    float blindEdge=smoothstep(.59,.65,t.y+.22*id)*step(.68,suite);
+    vec3 shade=mix(vec3(.76,.655,.51),vec3(1.,.893,.638),lit);
+    interior=mix(interior,shade,blindEdge*detail*(.42-.23*night));
+    float reveal=apartment?.21:.108;
+    interior*=1.-detail*.41*(1.-smoothstep(reveal,reveal+.104,edge.y));
+    interior=mix(interior,c*.48,detail*max(transom,mullion)*.86);
+    interior+=detail*vec3(.088,.105,.124)*(1.-night)*smoothstep(.7,.96,sin(t.x*2.9+t.y*5.3+id));
+    float sill=1.-smoothstep(.017-aa.y,.017+aa.y,abs(t.y-(apartment?.169:.074)));
+    c+=detail*sill*vec3(.22,.2,.15)*(.95-.71*night);
+   }
    if(f<4.5){c=mix(c,glass,.43);c+=.12*glare;}
    c=mix(c,interior,pane);
    c+=vec3(.165,.087,.027)*lit*(1.-trim.y);
@@ -246,6 +262,8 @@ void main(){
 }`)
 const batches=new Map(),tmp=new T.Object3D(),levels=[]
 const cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(1,1,1,7),disc=new T.CylinderGeometry(1,1,1,56)
+// Keep tiny metalwork out of the shadow map, water reflection and distant views.
+const trimBox=cube.clone(),trimFan=new T.CylinderGeometry(1,1,1,12),closeDetails=[]
 const ball=new T.SphereGeometry(1,12,8),leaf=new T.IcosahedronGeometry(1,1),shrub=new T.IcosahedronGeometry(1,0)
 const canopy=leaf.attributes.position
 for(let i=0;i<canopy.count;i++){
@@ -253,9 +271,15 @@ for(let i=0;i<canopy.count;i++){
  p.multiplyScalar(.98+.115*Math.cos(7*p.z+5*p.y+20*p.x))
  canopy.setXYZ(i,...p)
 }
+let landmark=null
 function draw(geo,x,y,z,w,h,d,col,finish=0,rot=0,props=[0,0,0,0]){
  let batch=batches.get(geo)
  if(!batch){batch={matrix:[],colors:[],props:[]};batches.set(geo,batch)}
+ if(landmark){
+  const k=landmark.scale
+  x=landmark.x+(x-landmark.x)*k;z=landmark.z+(z-landmark.z)*k
+  y*=k;w*=k;h*=k;d*=k
+ }
  tmp.position.set(x,y,z);tmp.scale.set(w,h,d)
  if(typeof rot==='number')tmp.rotation.set(0,rot,0);else tmp.quaternion.copy(rot)
  tmp.updateMatrix()
@@ -271,6 +295,7 @@ function flush(parent=scene){
   geo.setAttribute('props',new T.InstancedBufferAttribute(new Float32Array(b.props),4))
   let m=new T.InstancedMesh(geo,instMat,b.matrix.length/16)
   m.instanceMatrix.array.set(b.matrix);parent.add(m)
+  if(source===trimBox||source===trimFan)closeDetails.push(m)
   if([leaf,pole,ball,shrub].includes(geo)){
    const low=geo===pole?new T.CylinderGeometry(1,1,1,4,1,true):geo===shrub?new T.OctahedronGeometry():new T.IcosahedronGeometry(1)
    for(let name of ['paint','props'])low.setAttribute(name,geo.attributes[name])
@@ -285,7 +310,14 @@ function rod(a,b,r,c,f=0,props){
  draw(pole,...m,r,d.length(),r,c,f,new T.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()),props)
 }
 const halos=[]
-function glow(x,y,z,size,intensity=1){halos.push(x,y,z,size,intensity)}
+function glow(x,y,z,size,intensity=1){
+ if(landmark){
+  const k=landmark.scale
+  x=landmark.x+(x-landmark.x)*k;z=landmark.z+(z-landmark.z)*k
+  y*=k;size*=k
+ }
+ halos.push(x,y,z,size,intensity)
+}
 function lights(){
  let g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
  let data=new T.InstancedInterleavedBuffer(new Float32Array(halos),5)
@@ -321,7 +353,7 @@ const waterMat=glsl(basicVert,`
   if(abs(texture2D(sceneColor,screenUV).a-244./255.)>.0019)discard;
  }
  vec2 p=w.xz;
- vec2 shore=texture2D(bed,vec2((p.x+35.5)/64.,(21.5-p.y)/36.)).rg;
+ vec2 shore=texture2D(bed,vec2((p.x+24.)/48.,(72.-p.y)/72.)).rg;
  vec3 eye=normalize(cameraPosition-w);
  vec2 axis=normalize(vec2(viewMatrix[0].z,viewMatrix[2].z)+vec2(.00001));
  vec2 wind=vec2(dot(p,vec2(axis.y,-axis.x)),dot(p,axis));
@@ -477,9 +509,11 @@ function display(dist,fast){
  mirrorCam.lookAt(mirrorCam.position.clone().add(dir))
  mirrorCam.updateMatrixWorld();mirrorVP.value.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse)
  floorMesh.visible=water.visible=false
+ for(const m of closeDetails)m.visible=false
  castShadows()
  renderer.setRenderTarget(mirror);renderer.render(scene,mirrorCam)
  if(!fast)for(let {m,geo} of levels)m.geometry=geo
+ for(const m of closeDetails)m.visible=dist<92&&!fast
  floorMesh.visible=water.visible=true
  renderer.setRenderTarget(buf);renderer.render(scene,camera)
  if(fast)drawActors(null)
