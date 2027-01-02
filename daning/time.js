@@ -62,6 +62,8 @@ function setMinutes(m){
  const dark=1-smooth(-50,75,height)
  const quiet=smooth(1260,1440,minutes)*.71+(1-smooth(rise-90,rise+38,minutes))*(.71+.29*smooth(0,122,minutes))
  night.value=dark
+ // Fade only outside daylight hours, even while scrubbing or changing season.
+ streetLight.value=smooth(0,20,-height)
  daylight.value.set(warmth,evening,smooth(-9,53,height),quiet)
  const tint=calendar[season.value].tint
  sunTint.value.set(...tint).lerp(V(1.24,.86-.17*evening,.69-.27*evening),warmth)

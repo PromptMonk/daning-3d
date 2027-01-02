@@ -30,14 +30,14 @@ function archWay(){
     const last=prev[rails.length-1]
     for(const level of [.01,.21,.45]){
      const delta=V(0,level,0)
-     rod(last.clone().add(delta),pos.clone().add(delta),level===.21?.025:.047,level?white:gold,level?0:1)
+     rod(last.clone().add(delta),pos.clone().add(delta),level===.21?.025:.047,level?white:gold,level?0:lampFinish)
     }
    }
   }
   prev=rails
  }
 }
-function lampAt(x,y,z){draw(ball,x,y,z,.077,.092,.077,white,1);glow(x,y,z,1.53,.83)}
+function lampAt(x,y,z){draw(ball,x,y,z,.077,.092,.077,white,lampFinish);lampGlow(x,y,z,1.53,.83)}
 archWay()
 function circus(x,z){
  ellipse(x,z,5.41,5.36,'#baa890');shade(x,z,5.48,5.37)

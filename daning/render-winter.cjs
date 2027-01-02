@@ -12,6 +12,13 @@ window.sceneTest.direction=()=>({sun:bearing(solarRay),lighting:bearing(sunDir.v
 window.sceneTest.motion=()=>({...cityMotion.clocks})
 window.sceneTest.detail=()=>({roads:roads.visible,trim:closeDetails.filter(m=>m.visible).length,index})
 window.sceneTest.population=()=>({...cityMotion.population})
+window.sceneTest.lampCycle=()=>{
+ const saved=minutes,{rise,set}=solar
+ const levels=[0,rise-20,rise-10,rise,rise+10,720,set-10,set,set+10,set+20,1440]
+  .map(m=>{setMinutes(m);return streetLight.value})
+ setMinutes(saved)
+ return levels
+}
 window.sceneTest.geography=()=>{
  const paths=walks.slice(0,4).map(([,w,c])=>c.getSpacedPoints(200).filter(p=>isOpenWater(p.x,p.z)).map(p=>[p.x,p.z].map(Math.round)))
  const offIsland=roosts.filter(p=>!onIsland(p.x,p.z))
@@ -33,6 +40,27 @@ window.sceneTest.geography=()=>{
   }
  }
  return {paths,offIsland,visitors,crossings,laps,joins:sideStreets.joins.length,intrusions:[...new Set(intrusions)]}
+}
+window.sceneTest.activity=()=>cityMotion.meadow.activity
+window.sceneTest.playAt=t=>{cityMotion.clocks.walkers=t;cityMotion.update();drawWeather()}
+window.sceneTest.playArea=()=>{
+ const errors=[]
+ const saved=cityMotion.clocks.walkers
+ for(let i=0;i<360;i++){
+  cityMotion.clocks.walkers=i*.067;cityMotion.update()
+  const kids=cityMotion.meadow.positions
+  if(kids.length!==4)throw Error('Missing daytime actors')
+  for(const [x,z] of kids){
+   const border=-20-.049*(z+12)**2
+   if(!Number.isFinite(x+z)||isOpenWater(x,z)||!inPath(parkBoundary,x,z)||onWalk(x,z,.34)||nearStreet(x,z,.44))errors.push(['off lawn',x,z])
+   if(x>border-.28&&x<border+2.41)errors.push(['parterre',x,z])
+   if(season.value===0&&((x+19.2)/2.58)**2+((z+10)/1.53)**2<1)errors.push(['tulips',x,z])
+   if(season.value===3&&Math.hypot(x+23.63,z+10.97)<.68)errors.push(['snowman',x,z])
+   if(kids.filter(([a,b])=>Math.hypot(x-a,z-b)<.32).length!==1)errors.push(['overlap',x,z])
+  }
+ }
+ cityMotion.clocks.walkers=saved;cityMotion.update()
+ return errors.slice(0,3)
 }
 window.sceneTest.trafficAt=t=>{cityMotion.clocks.traffic=t;cityMotion.update();drawWeather()}
 window.sceneTest.jogAt=t=>{cityMotion.clocks.runners=t;cityMotion.clocks.walkers=t;cityMotion.update();drawWeather()}
@@ -239,6 +267,47 @@ async function comparison(browser,filename,cards){
    console.log(name,bytes.length,timeLabels[name])
   }
   const click=id=>p.evaluate(id=>document.getElementById(id).click(),id)
+  // Test-only camera positions. No markers or extra controls in the viewer.
+  const lawnViews=[
+    ['spring','放风筝',[-15.55,1.63,-12.65,1.36,.447,10.62],0],
+    ['summer','踢足球',[-15.55,.36,-12.65,1.36,.515,9.1],2.93],
+    ['autumn','捡树叶',[-15.55,.37,-12.65,1.28,.484,9.15],0],
+    ['winter','打雪仗',[-22.25,.81,-11.55,1.04,.415,9.68],.15]
+  ]
+  async function checkMeadow(){
+   const cards=[]
+   for(const [i,[id,label,cam,t]] of lawnViews.entries()){
+    await click(id);await settle()
+    // Reduced-motion sessions start paused. A season change must still
+    // replace both the children and their props before the next frame.
+    assert.equal(await p.evaluate(()=>sceneTest.activity()),i)
+    await p.evaluate(cam=>sceneTest.go(-1,cam),cam);await settle()
+    assert.deepEqual(await p.evaluate(()=>sceneTest.playArea()),[],id+' must remain on open grass')
+    const sample=t=>p.evaluate(t=>{
+     sceneTest.playAt(t)
+     return document.getElementById('model').toDataURL('image/jpeg',.91)
+    },t)
+    const frame=await sample(t)
+    assert.ok(frame!==await sample(t+.68),id+' activity must move')
+    assert.ok(frame===await sample(t),id+' should rewind without stale props')
+    await render('children-'+id)
+    cards.push(['children-'+id,label,id,'#fff4cc'])
+    const {solar}=await p.evaluate(()=>sceneTest.clock())
+    for(const [m,activity] of [[solar.set,-1],[479,-1],[480,i],[720,i]]){
+     await p.evaluate(m=>sceneTest.jumpTo(m),m);await settle()
+     assert.equal(await p.evaluate(()=>sceneTest.activity()),activity)
+    }
+   }
+   await comparison(browser,'children.jpg',cards)
+   await click('spring');await p.evaluate(()=>{sceneTest.rewind();sceneTest.go(0)});await settle()
+  }
+  if(process.argv.includes('--meadow')){
+   await checkMeadow()
+   const grid=lawnViews.map(([id,label,cam])=>[id,cam,720,label])
+   await require('./motion-preview.cjs')(p,settle,'children',grid)
+   assert.deepEqual(errors,[])
+   return
+  }
   async function streetDetails(){
    await click('spring');await click('day')
    for(const [id,name] of [[24,'housing'],[21,'shops'],[23,'expressway']]){
@@ -289,10 +358,12 @@ async function comparison(browser,filename,cards){
    assert.deepEqual(await state(),[i,+(i>0),...initial.slice(2)])
    await click('day')
    await render(i?id:'view')
+   assert.deepEqual(await p.evaluate(()=>sceneTest.lampCycle()),[1,1,.5,0,0,0,0,0,.5,1,1],id+' street lighting')
    const day=await population()
    assert.equal(day.airborne,9)
    assert.equal(day.walking,92)
    assert.equal(day.running,6)
+   assert.equal(day.children,4)
    if(id==='summer'){
     const noon=await p.evaluate(()=>document.getElementById('model').toDataURL('image/jpeg',.91))
     await click('drift')
@@ -330,6 +401,7 @@ async function comparison(browser,filename,cards){
    const night=await population()
    assert.equal(night.airborne,0)
    assert.equal(night.running,1)
+   assert.equal(night.children,0)
    for(const group of ['walking','shore'])assert.ok(night[group]>0&&night[group]<day[group]*.33)
    console.log(id,'park at noon / 21:00',day,night)
    assert.deepEqual(await state(),[i,1,...initial.slice(2)])
@@ -487,6 +559,7 @@ async function comparison(browser,filename,cards){
   console.log('Park at dawn, dusk, midnight',dawn,dusk,late)
   await streetDetails()
   await streetLife()
+  await checkMeadow()
   const layers=['traffic','walkers','runners','waves','birds']
   for(const [idx,id] of layers.entries()){
    await click('motion')

@@ -148,9 +148,9 @@ function landscapeEntrances(){
    add(mid,.101,front+.753,end-.68,.165,.38,0xc0a486)
    add(mid,.238,front+.753,end-.75,.195,.338,0x516f2c,3)
    add(s*.738,.23,front+.835,.074,.416,.074,0x4f4539)
-   add(s*.738,.426,front+.835,.112,.102,.112,0xffe5ab,1)
+   add(s*.738,.426,front+.835,.112,.102,.112,0xffe5ab,lampFinish)
    const [a,b]=point(s*.738,front+.835)
-   glow(a,.446,b,.96,.39)
+   lampGlow(a,.446,b,.96,.39)
   }
  }
 }

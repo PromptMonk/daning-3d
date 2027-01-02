@@ -51,7 +51,7 @@ const cityMotion=(()=>{
  const solid=glsl(vertex,fragment,uniforms,{side:T.DoubleSide})
  const soft=glsl(vertex,fragment,uniforms,{transparent:true,depthWrite:false})
  const batches=[]
- function batch(geometry,capacity,mat=solid){
+ function batch(geometry,capacity,mat=solid,dynamicPaint=false){
   const g=geometry.clone()
   const mesh=new T.InstancedMesh(g,mat,capacity)
   const colors=new T.InstancedBufferAttribute(new Float32Array(4*capacity),4)
@@ -59,12 +59,12 @@ const cityMotion=(()=>{
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled=false
   world.add(mesh)
-  const b={mesh,colors,index:0}
+  const b={mesh,colors,index:0,dynamicPaint}
   batches.push(b)
   return b
  }
  const blocks=batch(new T.BoxGeometry(),3300),round=batch(new T.SphereGeometry(1,8,5),450)
- const spots=batch(new T.PlaneGeometry().rotateX(-PI/2),540,soft)
+ const spots=batch(new T.PlaneGeometry().rotateX(-PI/2),540,soft,true)
  const wheels=batch(new T.CylinderGeometry(1,1,1,10).rotateX(PI/2),400)
  const windshield=new T.BoxGeometry()
  const verts=windshield.attributes.position
@@ -85,7 +85,7 @@ const cityMotion=(()=>{
  const tips=wing([[-.093,0],[.175,0],[.141,.186],[.032,.371],[-.15,.54],[-.255,.59],[-.162,.306]])
  const primaries=wing([[-.116,.5],[-.235,.624],[-.34,.66],[-.298,.603],[-.353,.614],[-.218,.474]])
  const base=new T.Object3D(),part=new T.Object3D(),matrix=new T.Matrix4()
- let painted=false
+ let painted=false,paintedSeason=-1
  // Local +X is forward, +Z is the right hand side of a vehicle or animal.
  function pose(x,y,z,yaw,size=1,bank=0,pitch=0){
   base.position.set(x,y,z)
@@ -95,7 +95,7 @@ const cityMotion=(()=>{
  }
  function put(group,color,x,y,z,sx,sy,sz,roll=0,tilt=0,kind=0){
   const i=group.index++
-  if(!painted||group===lamps||group===auras)group.colors.setXYZW(i,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,kind)
+  if(!painted||group.dynamicPaint)group.colors.setXYZW(i,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,kind)
   part.position.set(x,y,z)
   part.rotation.set(roll,0,tilt,'XYZ')
   part.scale.set(sx,sy,sz)
@@ -111,8 +111,8 @@ const cityMotion=(()=>{
  for(const [i,car] of vehicles.cars.entries()){
   car.color=car.bus?0x43928f:car.taxi?0xffb933:trafficColors[i%trafficColors.length]
  }
- const lamps=batch(new T.SphereGeometry(1,12,8),48)
- const auras=batch(new T.PlaneGeometry().rotateY(-PI/2),16,soft)
+ const lamps=batch(new T.SphereGeometry(1,12,8),48,solid,true)
+ const auras=batch(new T.PlaneGeometry().rotateY(-PI/2),16,soft,true)
  const signalColors=[0xff3025,0xffb517,0x1dff87]
  function signals(t){
   for(const arm of streetPlan.approaches){
@@ -265,7 +265,8 @@ const cityMotion=(()=>{
  // when the clock is scrubbed backwards or the animation layer is paused.
  const visitors=[...walkers,...shoreVisitors]
  for(const [i,v] of visitors.entries())v.threshold=(.28+i*.61803398875)%1
- const population={walking:0,shore:0,airborne:0,running:0}
+ const meadow=createMeadow({batch,put,pose,contact})
+ const population={walking:0,shore:0,airborne:0,running:0,children:0}
  let density=1,dayMargin=720,returning=false
  function setTime(m,{rise,set,noon}){
   const morning=smooth(rise-40,rise+130,m)
@@ -277,6 +278,9 @@ const cityMotion=(()=>{
   const count=Math.round(active*runners.length)
   if(count!==population.running)painted=false
   population.running=count
+  const children=m>=Math.max(480,rise+45)&&m<set ? 4 : 0
+  if(children!==population.children)painted=false
+  population.children=children
   // Changing the visible set also changes instance indices and their colours.
   if(fraction!==density||margin!==dayMargin||returning!==(m>noon))painted=false
   density=fraction
@@ -392,21 +396,22 @@ const cityMotion=(()=>{
  function update(){
   for(const b of batches)b.index=0
   traffic(clocks.traffic)
-  lamps.colors.needsUpdate=auras.colors.needsUpdate=true
   stroll(clocks.walkers)
   jog(clocks.runners)
   swim(clocks.waves)
   flight(clocks.birds)
+  meadow.update(season.value,clocks.walkers,population.children)
   for(const b of batches){
-   if(b.index>b.mesh.instanceMatrix.count)throw Error('Motion batch too small')
-   if(!painted)b.colors.needsUpdate=true
+   if(b.index>b.mesh.instanceMatrix.count)throw Error('Motion batch '+b.mesh.geometry.type+' needs '+b.index+' slots, has '+b.mesh.instanceMatrix.count)
+   if(!painted||b.dynamicPaint&&b.index)b.colors.needsUpdate=true
    b.mesh.count=b.index
    b.mesh.instanceMatrix.needsUpdate=true
   }
   painted=true
+  paintedSeason=season.value
  }
  function draw(texture){
-  if(!painted)update()
+  if(!painted||paintedSeason!==season.value)update()
   overlay.value=texture?1:0
   depth.value=texture
   renderer.getDrawingBufferSize(viewport.value)
@@ -417,6 +422,6 @@ const cityMotion=(()=>{
   }finally{renderer.autoClear=true}
  }
  update()
- return {clocks,update,draw,setTime,population,runnerView,tracks,get roosting(){return dayMargin===0}}
+ return {clocks,update,draw,setTime,population,runnerView,tracks,meadow,get roosting(){return dayMargin===0}}
 })()
 const drawActors=cityMotion.draw

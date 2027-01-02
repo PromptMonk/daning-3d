@@ -12,6 +12,8 @@ renderer.debug.onShaderError=()=>boot.fail('显卡未能编译场景着色器')
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.6,450),mirrorCam=camera.clone()
 renderer.setClearColor(0,0)
 const night={value:0},snow={value:0},season={value:0},v2=(x,y)=>new T.Vector2(x,y)
+// Negative finish marks switched lights. Keep the glass in the model by day.
+const lampFinish=-1,streetLight={value:0}
 const sunDir={value:V()},sunTint={value:V()},deepWater={value:V()},shallows={value:V()},wallTint={value:V()}
 // Cache the light-space pass by season and solar angle, independent of the viewer.
 const daylight={value:new T.Vector4()},skySun={value:new T.Vector4()}
@@ -19,7 +21,7 @@ const sunSize=reduced?1024:2048
 const sunMap=new T.WebGLRenderTarget(sunSize,sunSize,{minFilter:T.NearestFilter,magFilter:T.NearestFilter})
 const sunCam=new T.OrthographicCamera(-111,111,111,-111,4,284)
 const sunVP={value:new T.Matrix4()}
-const glsl=(vertexShader,fragmentShader,uniforms={},args={})=>new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{night,snow,season,sunDir,sunTint,daylight,skySun,deepWater,shallows,wallTint,sunVP,shadeMap:{value:sunMap.texture},...uniforms},...args})
+const glsl=(vertexShader,fragmentShader,uniforms={},args={})=>new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{night,streetLight,snow,season,sunDir,sunTint,daylight,skySun,deepWater,shallows,wallTint,sunVP,shadeMap:{value:sunMap.texture},...uniforms},...args})
 let shadowKey=-1,lightKey=0
 // Use the same crown sizes and dormant branches in both depth and colour passes.
 const seasonalVertex=`
@@ -64,7 +66,7 @@ function castShadows(){
  shadowKey=lightKey
 }
 const code=`
-uniform float snow,season;
+uniform float snow,season,streetLight;
 uniform vec3 sunDir,sunTint;
 uniform vec4 daylight,skySun;
 uniform mat4 sunVP;
@@ -148,6 +150,7 @@ void main(){
  float reflectance=1.;
  if(f<.5){
    c*=.85+.15*smoothstep(0.,1.4,W.y);
+   if(f<0.)c*=vec3(.65,.73,.82);
    if(P.x==5.)c+=C.rgb*vec3(.61,.34,.36)*night;
    if(P.w== -2.)c+=C.rgb*.23*night;
  }else if(f<1.5){
@@ -258,6 +261,7 @@ void main(){
    c=mix(c,powder(light,dust),cover);
  }
  if(f!=1.&&W.y>0.)c*=1.-vec3(.37,.308,.221)*shadeAt(W,n)*reflectance;
+ if(f<0.)c=mix(c,C.rgb,streetLight);
  gl_FragColor=vec4(c,1.);
 }`)
 const batches=new Map(),tmp=new T.Object3D(),levels=[]
@@ -310,27 +314,32 @@ function rod(a,b,r,c,f=0,props){
  draw(pole,...m,r,d.length(),r,c,f,new T.Quaternion().setFromUnitVectors(V(0,1,0),d.normalize()),props)
 }
 const halos=[]
-function glow(x,y,z,size,intensity=1){
+function lampGlow(x,y,z,size,intensity){glow(x,y,z,size,intensity,true)}
+function glow(x,y,z,size,intensity=1,switched=false){
  if(landmark){
   const k=landmark.scale
   x=landmark.x+(x-landmark.x)*k;z=landmark.z+(z-landmark.z)*k
   y*=k;size*=k
  }
- halos.push(x,y,z,size,intensity)
+ halos.push(x,y,z,size,intensity,+switched)
 }
 function lights(){
  let g=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
- let data=new T.InstancedInterleavedBuffer(new Float32Array(halos),5)
+ let data=new T.InstancedInterleavedBuffer(new Float32Array(halos),6)
  g.setAttribute('light',new T.InterleavedBufferAttribute(data,4,0))
- g.setAttribute('gain',new T.InterleavedBufferAttribute(data,1,4));g.instanceCount=halos.length/5
+ g.setAttribute('gain',new T.InterleavedBufferAttribute(data,2,4));g.instanceCount=data.count
  const m=new T.Mesh(g,glsl(`
- attribute vec4 light;attribute float gain;varying vec2 v;varying float l;
- void main(){v=position.xy*2.;l=gain;vec4 pos=viewMatrix*vec4(light.xyz,1.);
+ attribute vec4 light;attribute vec2 gain;uniform float streetLight;
+ varying vec2 v;varying float l,power;
+ void main(){
+ power=mix(1.,streetLight,gain.y);
+ if(power==0.){gl_Position=vec4(2.,2.,2.,1.);return;}
+ v=position.xy*2.;l=gain.x;vec4 pos=viewMatrix*vec4(light.xyz,1.);
  pos.xy+=position.xy*light.w;pos.z+=.16;gl_Position=projectionMatrix*pos;}`,`
- varying vec2 v;varying float l;uniform float night;
+ varying vec2 v;varying float l,power;uniform float night;
  void main(){float d=length(v);float a=pow(max(1.-d,0.),3.5);
  // Only the bright part of the lamp contributes to the silhouette mask.
- gl_FragColor=vec4(vec3(1.,.51,.143)*a*l*(1.+.48*night)+vec3(1.,.91,.69)*(1.-smoothstep(.01,.125,d))*l,a*.23);
+ gl_FragColor=power*vec4(vec3(1.,.51,.143)*a*l*(1.+.48*night)+vec3(1.,.91,.69)*(1.-smoothstep(.01,.125,d))*l,a*.23);
  }`,{},{transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneFactor}))
  m.frustumCulled=false;scene.add(m)
 }
@@ -384,7 +393,7 @@ const waterMat=glsl(basicVert,`
  float fres=pow(1.-abs(eye.y),2.);
  float sparkle=smoothstep(.39,.89,l);
  vec3 c=mix(resin,r,.09+.46*fres+.29*l);
- c+=vec3(.37,.226,.091)*(sparkle*(.51+.79*night)+shore.g*(.4+.53*night))*(.96+n);
+ c+=vec3(.37,.226,.091)*(sparkle*(.51+.79*night)+shore.g*.93*streetLight)*(.96+n);
  c+=vec3(.28,.39,.36)*crest+.093*n;
  c+=vec3(.58,.58,.49)*smoothstep(.5,.705,n)*swell*(1.-night*.5);
  if(daylight.x>.001){

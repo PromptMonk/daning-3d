@@ -49,7 +49,7 @@ function buildViaduct(){
    float light=1.-shadeAt(w,vec3(0.,1.,0.))*.44;
    c*=mix(sunTint*(.81+.29*sunDir.y)*light,vec3(.53,.59,.72),night);
    float d=abs(mod(s+period*.5,period)-period*.5);
-   c+=vec3(1.,.69,.31)*night*(.16+.46*c)*exp(-.15*d*d-.66*(r-1.28)*(r-1.28));
+   c+=vec3(1.,.69,.31)*streetLight*(.16+.46*c)*exp(-.15*d*d-.66*(r-1.28)*(r-1.28));
    if(snow>.5){
     float edge=smoothstep(2.34,2.52,r)+1.-smoothstep(.08,.2,r);
     c=mix(c,powder(.59,grain+.5),clamp(.08+edge+.08*grain,0.,1.));
@@ -77,7 +77,7 @@ function buildViaduct(){
    const [u,v]=shift([x,z],dir,0,(half-.064)*side)
    box(u,y+.072,v,span+.16,.19,.128,0xd3c6ae,0,yaw)
    box(u,y+.245,v,span+.16,.047,.074,0xe6dfd0,2,yaw)
-   box(u,y-.16,v,span+.16,.047,.159,0xf7c57c,1,yaw)
+   box(u,y-.16,v,span+.16,.047,.159,0xf7c57c,lampFinish,yaw)
   }
   const gap=period/12
   for(let k=Math.ceil((dist[i-1]+lo)/gap);k*gap<dist[i-1]+hi-1e-6;k++){
@@ -86,7 +86,7 @@ function buildViaduct(){
    for(const side of [-1,1]){
     const [px,pz]=shift(centre,dir,0,(half-.064)*side)
     box(px,y+.192,pz,.056,.111,.061,0x877f71,0,yaw)
-    if(k%2===0)box(px,y+.155,pz,.12,.045,.15,0xffdb94,1,yaw)
+    if(k%2===0)box(px,y+.155,pz,.12,.045,.15,0xffdb94,lampFinish,yaw)
    }
    if(k%6===3&&junctionClear(u,v)){
     box(u,1.62,v,.96,3.3,.28,0xbdb4a6,0,yaw)
@@ -98,8 +98,8 @@ function buildViaduct(){
     const [px,pz]=shift(centre,dir,0,side*1.03)
     rod(V(u,y+2.22,v),V(px,y+2.56,pz),.029,0xa29b8c)
     box(px,y+2.56,pz,.146,.092,.405,0x776956,0,yaw)
-    box(px,y+2.5,pz,.123,.04,.38,0xffefc2,1,yaw)
-    glow(px,y+2.48,pz,1.71,.58)
+    box(px,y+2.5,pz,.123,.04,.38,0xffefc2,lampFinish,yaw)
+    lampGlow(px,y+2.48,pz,1.71,.58)
    }
   }
  }

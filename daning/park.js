@@ -58,9 +58,8 @@ function lamp(x,z,h=.98){
  lampSites.push([x,z,h])
  draw(pole,x,h/2,z,.032,h,.032,0x4d3923)
  draw(pole,x,.13,z,.074,.26,.074,brass)
- draw(ball,x,h,z,.094,.12,.094,0xfff9df,1)
- glow(x,h,z,1.78,.96)
- ellipse(x,z,.37,.37,'#ffe3a04d')
+ draw(ball,x,h,z,.094,.12,.094,0xfff9df,lampFinish)
+ lampGlow(x,h,z,1.78,.96)
 }
 const junctionClear=(x,z,r=6.4)=>streetPlan.junctions.every(j=>Math.hypot(x-j.x,z-j.z)>r)
 // Wanrong Road passes below the park between the two portals.
@@ -401,7 +400,7 @@ function board(){
   c*=mix(sunTint*vec3(1.,.97,.935),vec3(.245,.307,.43),night);
  }
  c*=1.-shadow*vec3(.45,.37,.242);
- c+=vec3(.49,.285,.082)*mask.g*(.24+.69*night);
+ c+=vec3(.49,.285,.082)*mask.g*.93*streetLight;
  gl_FragColor=vec4(c,1.);
  }`,{map:{value:map},blanket:{value:winterMap()},litter:{value:null}})
  let m=new T.Mesh(new T.PlaneGeometry(144,160).rotateX(-PI/2),mat);m.position.z=-7;scene.add(m)
